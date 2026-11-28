@@ -329,6 +329,18 @@ class RecipeTest {
     }
 
     @Test
+    void urlInteiraDoParamNaoECodificada() {
+        String u = "https://mastodon.social/@tvtnews.com.br@web.brid.gy/117692690912098804";
+        assertEquals(u, Recipes.expand("{{postUrl}}", Json.obj().put("postUrl", u), Recipes.Ctx.URL));
+        // no meio do template continua codificado (pedaco de path/query)
+        assertEquals("https://x.com/a%2Fb", Recipes.expand("https://x.com/{{p}}", Json.obj().put("p", "a/b"), Recipes.Ctx.URL));
+        // nao-https, espaco ou aspas: codifica (a navegacao recusa)
+        assertEquals("javascript%3Aalert%281%29", Recipes.expand("{{u}}", Json.obj().put("u", "javascript:alert(1)"), Recipes.Ctx.URL));
+        assertEquals("https%3A%2F%2Fa.com%2F%20x", Recipes.expand("{{u}}", Json.obj().put("u", "https://a.com/ x"), Recipes.Ctx.URL));
+        assertEquals("https%3A%2F%2Fa.com%2F%22", Recipes.expand("{{u}}", Json.obj().put("u", "https://a.com/\""), Recipes.Ctx.URL));
+    }
+
+    @Test
     void literalXpath() {
         assertEquals("'abc'", Recipes.xpathLiteral("abc"));
         assertEquals("\"d'água\"", Recipes.xpathLiteral("d'água"));

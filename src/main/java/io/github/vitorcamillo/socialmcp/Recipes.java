@@ -356,7 +356,10 @@ public class Recipes {
                 val = xpathLiteral(raw);
             } else {
                 val = switch (ctx) {
-                    case URL -> urlEncode(raw);
+                    // {{postUrl}} que abre o template e a URL inteira: codificado viraria https%3A%2F%2F
+                    // e a navegacao recusava sempre; segue cru so se for https sem espaco/controle
+                    // (host continua barrado em validarNavegacao/validateRequest)
+                    case URL -> ini == 0 && urlInteiraSegura(raw) ? raw : urlEncode(raw);
                     case JSON -> jsonEscape(raw);
                     case FORM -> entreAspas || dentroDeStringJson(template, ini)
                             ? urlEncode(jsonEscape(raw)) : urlEncode(raw);
@@ -381,6 +384,15 @@ public class Recipes {
             sb.append('\'').append(partes[i]).append('\'');
         }
         return sb.append(')').toString();
+    }
+
+    static boolean urlInteiraSegura(String s) {
+        if (!s.regionMatches(true, 0, "https://", 0, 8) || s.length() > 2048) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c <= ' ' || c == 0x7f || c == '"' || c == '\'' || c == '<' || c == '>' || c == '\\') return false;
+        }
+        return true;
     }
 
     static String urlEncode(String s) {

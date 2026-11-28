@@ -116,6 +116,26 @@ class RealClickTest {
     }
 
     @Test
+    void centroSobCabecalhoFixoContinuaRolandoAteOMeio() throws Exception {
+        // like do X em y=45 sob o cabecalho fixo de 53 px (28/11): dentro da margem, mas coberto
+        String cab = "botao.r.top=25;var cab=body.add(new El('DIV',{cls:'css-g5y9jx',r:{left:0,top:0,width:1280,height:53}}));"
+                + "camadas=[body,botao,cab];";
+        JsonNode s = rodar(cab, "rjScrollInfo(botao)");
+        assertFalse(s.get("dentro").asBoolean());
+        assertEquals(45 - 450, s.get("dy").asDouble(), 0.01); // negativo = rolar para cima
+        assertTrue(rodar("camadas=[body,botao];botao.r.top=25;", "rjScrollInfo(botao)").get("dentro").asBoolean());
+    }
+
+    @Test
+    void cobertoPertoDoMeioOuPorAncestralNaoPrendeARolagem() throws Exception {
+        // perto do meio: aceita (o clique decide/avisa); sem isso a roda nunca pararia
+        assertTrue(rodar("botao.r.top=430;camadas=[body,botao,overlay];", "rjScrollInfo(botao)").get("dentro").asBoolean());
+        // hit devolve o ancestral do alvo (filho com pointer-events:none): nao e cobertura
+        assertTrue(rodar("var icone=botao.add(new El('SPAN',{r:{left:620,top:40,width:20,height:20}}));botao.r.top=30;"
+                + "camadas=[body,botao];", "rjScrollInfo(icone)").get("dentro").asBoolean());
+    }
+
+    @Test
     void conteinerForaDaJanelaRolaODocumentoPrimeiro() throws Exception {
         JsonNode s = rodar("dialogo.r.top=1500;radio.r.top=1600;", "rjScrollInfo(radio)");
         assertFalse(s.get("dentro").asBoolean());

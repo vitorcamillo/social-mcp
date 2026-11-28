@@ -129,15 +129,19 @@ final class RealClick {
             + "var cs=w.getComputedStyle(n);if(/(auto|scroll|overlay)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+1){return n;}}"
             + "n=rjUp(n);}return null;}"
             // area visivel (viewport recortado pelo conteiner que rola) e quanto falta rolar
+            + "var RJ_CENTRO=60;"
             + "function rjScrollInfo(el){var r=el.getBoundingClientRect();var w=el.ownerDocument.defaultView;"
             + "var a={l:0,t:0,r:w.innerWidth,b:w.innerHeight};var sc=rjScroller(el);if(sc){var c=sc.getBoundingClientRect();"
             + "a={l:Math.max(0,c.left),t:Math.max(0,c.top),r:Math.min(w.innerWidth,c.right),b:Math.min(w.innerHeight,c.bottom)};"
             // conteiner fora da janela: rola o documento primeiro (roda no meio da janela)
             + "if(a.r-a.l<20||a.b-a.t<20){a={l:0,t:0,r:w.innerWidth,b:w.innerHeight};sc=null;}}"
             + "var cx=r.left+r.width/2,cy=r.top+r.height/2;var m=Math.min(40,(a.b-a.t)/4);"
-            + "var dentro=cx>=a.l&&cx<=a.r&&cy>=a.t+m&&cy<=a.b-m;var off=rjOffset(el);"
+            + "var dentro=cx>=a.l&&cx<=a.r&&cy>=a.t+m&&cy<=a.b-m;var dy=cy-(a.t+a.b)/2;"
+            // centro coberto por outro elemento (cabecalho fixo do X, ~53 px > margem): segue rolando ate perto do meio
+            + "if(dentro&&Math.abs(dy)>RJ_CENTRO){var hc=rjHit(el.ownerDocument,cx,cy);"
+            + "if(hc&&!rjInside(hc,el)&&!rjInside(el,hc)){dentro=false;}}var off=rjOffset(el);"
             + "return {dentro:dentro,frame:off===null,wx:(a.l+a.r)/2+(off?off[0]:0),wy:(a.t+a.b)/2+(off?off[1]:0),"
-            + "dy:cy-(a.t+a.b)/2,conteiner:sc?rjDesc(sc):'documento'};}"
+            + "dy:dy,conteiner:sc?rjDesc(sc):'documento'};}"
             // centro, limites e hit test no documento do elemento E em cada documento ancestral (iframes)
             + "function rjMeasure(el){var r=el.getBoundingClientRect();if(!(r.width>0&&r.height>0)){"
             + "return {erro:'elemento sem caixa visivel ('+r.width+'x'+r.height+')'};}"
