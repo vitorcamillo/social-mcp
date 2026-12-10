@@ -189,6 +189,14 @@ class RealClickTest {
     }
 
     @Test
+    void textoDeTextareaEhOValorDigitado() throws Exception {
+        // 10/12/2026: compositor do X virou <textarea>; innerText nao traz o que foi digitado
+        String campo = "var campo=body.add(new El('TEXTAREA',{r:{left:10,top:10,width:300,height:80}}));campo.value='post novo';";
+        assertEquals("post novo", rodar(campo, "rjElText(campo)").asText());
+        assertEquals("", rodar("", "rjElText(oculto)").asText());
+    }
+
+    @Test
     void focoDentroDoElementoOuDoShadowDele() throws Exception {
         assertTrue(rodar("doc.activeElement=visivel;visivel.shadowRoot.activeElement=vc;", "rjFocused(visivel)").asBoolean());
         assertFalse(rodar("doc.activeElement=visivel;", "rjFocused(vc)").asBoolean());

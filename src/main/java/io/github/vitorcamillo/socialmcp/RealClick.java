@@ -167,7 +167,10 @@ final class RealClick {
             + "a=a.shadowRoot.activeElement;}return !!a&&(rjInside(a,el)||(rjInside(el,a)&&rjEditor(a)));}"
             // so texto renderizado: elemento/filho sem caixa (display:none, fora do layout) nao conta
             + "function rjVis(n){return !!(n.getClientRects&&n.getClientRects().length);}"
-            + "function rjElText(el){if(!rjVis(el)){return '';}var out=[el.innerText||''];var rs=rjRoots(el,[]).slice(1);"
+            + "function rjElText(el){if(!rjVis(el)){return '';}"
+            // textarea/input: o texto digitado mora em value, nao no innerText (compositor do X, 10/12/2026)
+            + "var tg=String(el.tagName||'').toUpperCase();if(tg==='TEXTAREA'||tg==='INPUT'){return String(el.value||'');}"
+            + "var out=[el.innerText||''];var rs=rjRoots(el,[]).slice(1);"
             + "if(el.shadowRoot){rjRoots(el.shadowRoot,rs);}rs.forEach(function(r){var cs=r.children||[];"
             + "for(var i=0;i<cs.length;i++){if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]&&rjVis(cs[i])){"
             + "out.push(cs[i].innerText||'');}}});"
