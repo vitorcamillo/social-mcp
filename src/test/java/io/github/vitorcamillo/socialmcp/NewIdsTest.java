@@ -538,4 +538,31 @@ class NewIdsTest {
         assertEquals(0, pr.exitValue(), out);
         assertTrue(Json.parse(out).has("erro"), out);
     }
+
+    @Test
+    void idCrescenteSoAceitaIdNumericoMaiorQueTodaACaptura() {
+        Set<String> antes = Set.of("122112797229521235", "122103755001521235");
+        assertTrue(NewIds.maiorQueTodos("122112797229521236", antes));
+        // foto antiga fora da captura inicial (id menor) nao vale como novo
+        assertFalse(NewIds.maiorQueTodos("122112780831521235", antes));
+        assertFalse(NewIds.maiorQueTodos("122112797229521235", antes));
+        assertFalse(NewIds.maiorQueTodos("pfbid0abc", antes));
+        assertFalse(NewIds.maiorQueTodos("", antes));
+        // captura sem nenhum id numerico: sem referencia, recusa
+        assertFalse(NewIds.maiorQueTodos("5", Set.of("abc")));
+        assertTrue(NewIds.maiorQueTodos("5", Set.of()));
+    }
+
+    @Test
+    void expectComLinkCasaComLinkEncurtadoPelaRede() {
+        // lote relampago 10/12 (X e Bluesky): confere = texto inteiro com URL; a rede mostra o link encurtado
+        String expect = "Sábado tem semifinal na Mancha. https://reservaja.uk/eventos/bilheteriadigital/semi-final-mundial Compra e pagamento no canal oficial.";
+        String exibido = "ReservaJá @reservajauk · 1m Sábado tem semifinal na Mancha. reservaja.uk/eventos/bilh… Compra e pagamento no canal oficial.";
+        assertTrue(NewIds.textoCasa(exibido, expect));
+        // falta um segmento: nao casa
+        assertFalse(NewIds.textoCasa("Sábado tem semifinal na Mancha. reservaja.uk/eventos/bilh…", expect));
+        // sem URL no expect: continua exigindo o trecho literal
+        assertTrue(NewIds.textoCasa("abc Sexta tem Cruzeiro xyz", "Sexta tem Cruzeiro"));
+        assertFalse(NewIds.textoCasa("Sexta tem Cruz", "Sexta tem Cruzeiro"));
+    }
 }

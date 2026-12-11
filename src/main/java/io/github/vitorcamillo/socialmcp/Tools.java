@@ -1608,6 +1608,8 @@ public class Tools {
         long timeout = Math.min(Math.min(Math.max(a.path("timeoutMs").asLong(BatchStore.WAIT_DEFAULT_TIMEOUT_MS), 1),
                 BatchStore.WAIT_EXPECT_MAX_MS), resta);
         NewIds.Novo novo;
+        // idCrescente: so aceita id decimal maior que toda a captura (item antigo fora dela nao conta)
+        boolean crescente = a.path("idCrescente").asBoolean(false);
         if (a.path("responseProof").asBoolean(false)) {
             PublishTrace trace = traces.get(name);
             if (trace == null) {
@@ -1621,12 +1623,16 @@ public class Tools {
                     return false;
                 }
             };
+            if (crescente) correlacao = correlacao.and(id -> NewIds.maiorQueTodos(id, c.ids()));
             try {
                 novo = NewIds.verificar(d::executeScript, NewIds.real(), spec, c.ids(), expect, timeout, correlacao);
             } catch (IllegalStateException e) {
                 throw new IllegalStateException(e.getMessage() + " | trace: " + trace.diagnostico(), e);
             }
             out.put("trace", trace.diagnostico());
+        } else if (crescente) {
+            novo = NewIds.verificar(d::executeScript, NewIds.real(), spec, c.ids(), expect, timeout,
+                    id -> NewIds.maiorQueTodos(id, c.ids()));
         } else {
             novo = NewIds.verificar(d::executeScript, NewIds.real(), spec, c.ids(), expect, timeout);
         }
@@ -2304,6 +2310,7 @@ public class Tools {
                           "expect": { "type": "string", "description": "verify_text: substring que deve existir na pagina, ou no texto do elemento quando ha selector (prova de estado: ex. #done-button contem 'Publicar'); verify_attr: valor EXATO do atributo (ex.: 'true'); ate 3 leituras, 1 s entre elas. verify_absent (opcional): so conta elementos cujo texto contem expect (ex.: a linha da lista com o id apagado). wait: espera ate o texto aparecer. verify_new_id (opcional): o texto do ITEM novo (innerText/textContent + alt/aria-label do item e descendentes) precisa conter expect; com responseProof=true, expect do verify e o texto aprovado completo ou trecho dele com ao menos 8 chars" },
                           "exact": { "type": "boolean", "description": "verify_text com selector: true = o texto do elemento tem que ser IGUAL a expect (so espacos normalizados), nao so conter; use no pos-envio para pegar sobra no campo" },
                           "allowExisting": { "type": "string", "description": "type: regex Java (ate 200 chars) que o texto ja presente no campo focado pode casar INTEIRO (ex.: mencao pre-preenchida). Sem ele, o type aborta se o campo nao estiver vazio nem todo selecionado" },
+                          "idCrescente": { "type": "boolean", "description": "verify_new_id: true = so aceita id decimal (idRegex) maior que todo id da captura; para ids monotonicos (fbid do Facebook)" },
                           "responseProof": { "type": "boolean", "description": "capture_ids/verify_new_id: true = prova de resposta opt-in (ig|tt|yt|facebook|bluesky|mastodon|x|pinterest|reddit): capture exige expect 8..2200; verify exige mesmo responseProof e expect igual ou trecho (>= 8 chars); o lote precisa de type ou request POST posterior com o texto exato do capture" },
                           "method": { "type": "string", "description": "request: POST|PUT|PATCH|DELETE (fetch dentro da pagina logada; conta como acao publica)" },
                           "headers": { "type": "object", "description": "request: headers extras literais (cookie proibido: a sessao e a do navegador; token de usuario vai em auth, nunca aqui)" },

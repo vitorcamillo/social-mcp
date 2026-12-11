@@ -1401,4 +1401,19 @@ class BatchStoreMutantesTest {
         assertEquals("lote " + id + " deixou de estar aprovado (executado, revogado ou reservado por outro processo)",
                 e.getMessage());
     }
+
+    @Test
+    void verifyNewIdIdCrescenteExigeBooleanEIdRegex() {
+        BatchStore bs = new BatchStore(store());
+        String v = "{\"network\":\"mastodon\",\"kind\":\"verify_new_id\",\"selector\":\"css:article\","
+                + "\"attr\":\"data-id\",\"name\":\"posts\",";
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> bs.validate(Json.parse(
+                "[" + cap("") + "," + v + "\"idCrescente\":\"sim\"}]")));
+        assertTrue(e.getMessage().contains("idCrescente deve ser boolean"), e.getMessage());
+        e = assertThrows(IllegalArgumentException.class, () -> bs.validate(Json.parse(
+                "[" + cap("") + "," + v + "\"idCrescente\":true}]")));
+        assertTrue(e.getMessage().contains("idCrescente exige idRegex"), e.getMessage());
+        assertDoesNotThrow(() -> bs.validate(Json.parse(
+                "[" + cap(",\"idRegex\":\"([0-9]+)\"") + "," + v + "\"idRegex\":\"([0-9]+)\",\"idCrescente\":true}]")));
+    }
 }

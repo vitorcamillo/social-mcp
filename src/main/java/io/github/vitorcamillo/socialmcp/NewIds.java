@@ -191,6 +191,22 @@ final class NewIds {
     }
 
     /** id do valor cru: idRegex grupo 1 (se existir) ou match inteiro; sem match = null (ignorado). */
+    /**
+     * idCrescente: id so decimal e maior que todo id decimal da captura (redes com id
+     * monotonico, ex. fbid do Facebook). Recusa captura sem id decimal (sem referencia).
+     */
+    static boolean maiorQueTodos(String id, Set<String> antes) {
+        if (id == null || !id.matches("[0-9]{1,40}")) return false;
+        java.math.BigInteger novo = new java.math.BigInteger(id);
+        boolean ref = false;
+        for (String a : antes) {
+            if (a == null || !a.matches("[0-9]{1,40}")) continue;
+            ref = true;
+            if (novo.compareTo(new java.math.BigInteger(a)) <= 0) return false;
+        }
+        return ref || antes.isEmpty();
+    }
+
     static String idDe(String raw, Pattern re) {
         if (re == null) return raw;
         Matcher m = re.matcher(raw);
@@ -307,7 +323,6 @@ final class NewIds {
     static Novo verificar(Function<String, Object> exec, Relogio r, Spec s, Set<String> antes,
                           String expect, long timeoutMs, Predicate<String> correlacao) throws InterruptedException {
         boolean comTexto = expect != null && !expect.isEmpty();
-        String expectNorm = normEspacos(expect);
         String js = readScript(s, comTexto);
         Pattern re = regex(s.idRegex());
         long inicio = r.agora();
@@ -339,7 +354,7 @@ final class NewIds {
                     ancoras++;
                     continue;
                 }
-                if (comTexto && !normEspacos(item.texto()).contains(expectNorm)) continue;
+                if (comTexto && !textoCasa(item.texto(), expect)) continue;
                 compativeis.putIfAbsent(id, item.texto() != null ? item.texto() : "");
             }
             Map.Entry<String, String> escolhido = null;
@@ -373,6 +388,16 @@ final class NewIds {
                 .replace("\u200b", "").replace("\u200c", "").replace("\u200d", "").replace("\ufeff", "")
                 .replace("\u00a0", " ").replace("\u2007", " ").replace("\u202f", " ");
         return t.replaceAll("\\s+", " ").trim();
+    }
+
+    /**
+     * expect casa com o item: trecho literal (normEspacos) ou, se o expect tem URL, todos os
+     * segmentos fora das URLs em ordem (a rede encurta link; lote relampago de 10/12/2026 publicou
+     * no X e no Bluesky e abortou a conferencia porque o confere levava o link inteiro).
+     */
+    static boolean textoCasa(String itemTexto, String expect) {
+        if (normEspacos(itemTexto).contains(normEspacos(expect))) return true;
+        return PADRAO_URL.matcher(expect).find() && cobreSegmentos(itemTexto, expect);
     }
 
     /**

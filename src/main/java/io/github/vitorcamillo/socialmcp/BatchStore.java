@@ -793,6 +793,13 @@ public class BatchStore {
             throw new IllegalArgumentException("acao " + idx + ": verify_new_id timeoutMs deve ser inteiro entre 1 e " + WAIT_EXPECT_MAX_MS);
         }
         validateResponseProofFlag(a, idx, "verify_new_id");
+        JsonNode ic = a.get("idCrescente");
+        if (ic != null && !ic.isNull()) {
+            if (!ic.isBoolean()) throw new IllegalArgumentException("acao " + idx + ": verify_new_id idCrescente deve ser boolean quando presente");
+            if (ic.asBoolean() && a.path("idRegex").asText("").isBlank()) {
+                throw new IllegalArgumentException("acao " + idx + ": verify_new_id idCrescente exige idRegex (id decimal)");
+            }
+        }
         if (a.path("responseProof").asBoolean(false)) {
             String expect = a.path("expect").asText("");
             if (expect.length() < RESPONSE_PROOF_EXPECT_MIN || expect.length() > RESPONSE_PROOF_EXPECT_MAX) {
