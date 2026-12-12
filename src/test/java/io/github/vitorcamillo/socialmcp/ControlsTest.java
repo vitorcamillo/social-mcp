@@ -76,6 +76,7 @@ class ControlsTest {
         assertTrue(js.contains("shadowRoot"));
         assertTrue(js.contains("password"));
         assertTrue(js.contains("hidden"));
+        assertTrue(js.contains("roots.flatMap"), "ordena controles de todas as raizes antes do limite");
         // somente leitura: nada que navegue, extraia sessao, simule input ou mute o DOM
         for (String proibido : new String[]{"document.cookie", "localStorage", "sessionStorage",
                 "fetch(", "XMLHttpRequest", "dispatchEvent", ".click(", ".focus(", "location.href",
@@ -228,6 +229,12 @@ class ControlsTest {
                 + "<input id='pin-field' value='SECRETO'>" + nesting
                 + "<pre id='test-result'></pre><script>"
                 + "var before=document.documentElement.outerHTML;"
+                + "var host=document.createElement('div');document.body.appendChild(host);"
+                + "var shadow=host.attachShadow({mode:'open'}),dialog=document.createElement('div');"
+                + "dialog.setAttribute('role','dialog');var modal=document.createElement('button');"
+                + "modal.id='shadow-dialog';modal.textContent='Confirmar';dialog.appendChild(modal);shadow.appendChild(dialog);"
+                + "var priority=JSON.parse(" + Controls.inspectScript(1) + ");"
+                + "var priorityId=priority.controls.length?priority.controls[0].id:'';host.remove();"
                 + "var result=" + Controls.inspectScript(60) + ";"
                 + "var controls=JSON.parse(result).controls;var valid=true;"
                 + "for(var i=0;i<controls.length;i++){var c=controls[i];"
@@ -236,7 +243,7 @@ class ControlsTest {
                 + "catch(e){valid=false;}}"
                 + "document.getElementById('test-result').textContent='';"
                 + "var unchanged=before===document.documentElement.outerHTML;"
-                + "document.getElementById('test-result').textContent=btoa(unescape(encodeURIComponent(JSON.stringify({result:result,valid:valid,unchanged:unchanged}))));"
+                + "document.getElementById('test-result').textContent=btoa(unescape(encodeURIComponent(JSON.stringify({result:result,valid:valid,unchanged:unchanged,priorityId:priorityId}))));"
                 + "</script></body></html>";
         Path html = tmp.resolve("controls-fixture.html");
         Files.writeString(html, fixture, StandardCharsets.UTF_8);
@@ -283,6 +290,7 @@ class ControlsTest {
         JsonNode run = Json.parse(new String(Base64.getDecoder().decode(payload), StandardCharsets.UTF_8));
         assertTrue(run.path("valid").asBoolean(), "CSS seleciona exatamente um elemento: " + run);
         assertTrue(run.path("unchanged").asBoolean(), "DOM preservado fora de test-result");
+        assertEquals("shadow-dialog", run.path("priorityId").asText(), "diálogo em shadow DOM tem prioridade com maxControls=1");
         String result = run.path("result").asText();
         assertFalse(result.contains("SECRETO"), "nenhum valor secreto deve aparecer");
         JsonNode controls = Json.parse(result).path("controls");

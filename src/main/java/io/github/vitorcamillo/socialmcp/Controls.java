@@ -103,11 +103,9 @@ function selector(node){
   return root===document?css:'';
 }
 const controls=[];let omitted=0;
-for(const root of roots){
-  // Dialogo aberto primeiro: e o que se esta mapeando, e a pagina de fundo (feed) esgotava o limite.
-  const todos=Array.from(root.querySelectorAll('input,textarea,select,button,[role="button"],[contenteditable]:not([contenteditable="false"])'));
-  const noDialogo=e=>!!e.closest('[role="dialog"],dialog[open],[aria-modal="true"]');
-  for(const e of todos.filter(noDialogo).concat(todos.filter(e=>!noDialogo(e)))){
+const todos=roots.flatMap(root=>Array.from(root.querySelectorAll('input,textarea,select,button,[role="button"],[contenteditable]:not([contenteditable="false"])')));
+const noDialogo=e=>!!e.closest('[role="dialog"],dialog[open],[aria-modal="true"]');
+for(const e of todos.filter(noDialogo).concat(todos.filter(e=>!noDialogo(e)))){
     const tag=e.tagName.toUpperCase(), type=attr(e,'type').toLowerCase();
     if(type==='hidden'||type==='password')continue;
     const box=e.getBoundingClientRect(), style=getComputedStyle(e);
@@ -130,7 +128,6 @@ for(const root of roots){
     }
     for(const [key,val] of Object.entries({type,role,id,name,label,text}))if(val)out[key]=short(val);
     controls.push(out);
-  }
 }
 return JSON.stringify({controls,count:controls.length,truncated:omitted>0});
 })()

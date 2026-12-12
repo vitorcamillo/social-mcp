@@ -413,6 +413,12 @@ class RecipeTest {
     }
 
     @Test
+    void verifyTextComparaSubstringsComEspacosNormalizados() {
+        assertTrue(Tools.textoConfere("publicado em\n duas linhas", "publicado em duas", false));
+        assertTrue(Tools.textoConfere("publicado em\n duas linhas", "publicado em duas linhas", true));
+    }
+
+    @Test
     void paramPatternsCasaENaoCasa() throws Exception {
         Recipes r = new Recipes(storeYoutube("{\"commentId\":{\"regex\":\"[A-Za-z0-9_-]+\",\"erro\":\"commentId de RESPOSTA tem ponto; use o do pai\"}}"));
         Recipes.Plan p = r.prepare("youtube", "reply_comment_ui", Json.obj().put("commentId", "abc-123"));

@@ -1509,7 +1509,7 @@ public class Tools {
         String visto = "";
         for (int tentativa = 1; tentativa <= VERIFY_TENTATIVAS; tentativa++) {
             if (sel.isBlank()) {
-                if (BrowserPool.visibleText(d, 300_000).contains(expect)) return "texto verificado";
+                if (textoConfere(BrowserPool.visibleText(d, 300_000), expect, false)) return "texto verificado";
             } else {
                 try {
                     visto = RealClick.text(el(d, sel));
@@ -1530,7 +1530,8 @@ public class Tools {
 
     /** exact: texto do elemento igual a expect (so espacos normalizados); senao basta conter. */
     static boolean textoConfere(String visto, String expect, boolean exact) {
-        return exact ? CampoTexto.normaliza(visto).equals(CampoTexto.normaliza(expect)) : visto.contains(expect);
+        String texto = CampoTexto.normaliza(visto), esperado = CampoTexto.normaliza(expect);
+        return exact ? texto.equals(esperado) : texto.contains(esperado);
     }
 
     /** verify_attr: o atributo attr do elemento e exatamente expect (ate 3 leituras, 1 s entre elas). */
