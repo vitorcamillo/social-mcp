@@ -304,7 +304,7 @@ class RecipeTest {
                 "delete_post", "reply", "follow", "like", "unfollow", "unlike", "get_post_refs", "read_inbox_v2",
                 // nomes das receitas em uso (22/10) que o padrao de 1 sufixo recusava
                 "reply_comment_ui", "follow_private_ui", "delete_post_modal_ui", "get_post_comments_api", "list_reels",
-                "read_requests", "create_photo_post_ui", "delete_community_post_ui", "edit_title_ui")) {
+                "read_requests", "create_photo_post_ui", "delete_community_post_ui", "edit_title_ui", "edit_profile", "edit_profile_bio")) {
             assertTrue(Recipes.ACTION.matcher(a).matches(), a);
         }
         for (String a : List.of("read", "get_", "list_posts_", "delete_all", "READ_INBOX", "unlike-x", "reply_a_b_c_d", "reply__ui")) {

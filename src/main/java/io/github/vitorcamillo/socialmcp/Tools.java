@@ -2337,7 +2337,7 @@ public class Tools {
                   "required": ["network", "action"],
                   "properties": {
                     "network": { "type": "string" },
-                    "action": { "type": "string", "description": "list_posts|list_videos|list_reels|list_community|get_post|get_profile|read_inbox|read_notifications|read_mentions|read_comments|read_requests|create_post|create_photo_post|community_post|edit_post|edit_title|delete_post|delete_community_post|reply|follow|like|unfollow|unlike (ate 3 sufixos de variante, ex: delete_post_ui, reply_comment_ui)" },
+                    "action": { "type": "string", "description": "list_posts|list_videos|list_reels|list_community|get_post|get_profile|read_inbox|read_notifications|read_mentions|read_comments|read_requests|create_post|create_photo_post|community_post|edit_post|edit_title|edit_profile|delete_post|delete_community_post|reply|follow|like|unfollow|unlike (ate 3 sufixos de variante, ex: delete_post_ui, reply_comment_ui)" },
                     "params": { "type": "object", "description": "valores dos params declarados na receita, ex: postId=123 vira {postId: 123}" },
                     "label": { "type": "string", "description": "rotulo do lote; padrao '<rede> <acao> <params resumidos>'" }
                   }

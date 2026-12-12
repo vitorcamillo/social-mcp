@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  */
 public class Recipes {
     /** Acoes base; readOnly vem SO da receita (o nome read_/get_/list_ nao forca nada). */
-    static final String ACOES_BASE = "list_posts|list_videos|list_reels|list_community|get_post|get_profile|read_inbox|read_notifications|read_mentions|read_comments|read_requests|create_post|create_photo_post|community_post|edit_post|edit_title|delete_post|delete_community_post|reply|follow|like|unfollow|unlike";
+    static final String ACOES_BASE = "list_posts|list_videos|list_reels|list_community|get_post|get_profile|read_inbox|read_notifications|read_mentions|read_comments|read_requests|create_post|create_photo_post|community_post|edit_post|edit_title|edit_profile|delete_post|delete_community_post|reply|follow|like|unfollow|unlike";
     /**
      * Acoes aceitas; ate 3 sufixos _xxx permitem variantes (ex.: delete_post_ui, get_post_refs,
      * reply_comment_ui, get_post_comments_api). Com 1 sufixo so, reply_comment_ui das receitas
