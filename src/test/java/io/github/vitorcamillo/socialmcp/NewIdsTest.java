@@ -504,6 +504,8 @@ class NewIdsTest {
         assertFalse(NewIds.cobreSegmentos("qualquer", ""), "textoCompleto vazio nao comprova conteudo");
         assertFalse(NewIds.textoCasa("", "https://example.com"), "URL sem texto exibido nao comprova conteudo");
         assertFalse(NewIds.textoCasa("texto alheio", "Oi https://example.com"), "segmento curto ausente nao comprova conteudo");
+        assertFalse(NewIds.textoCasa("Compra agora", "Oi https://example.com Compra agora"),
+                "todos os segmentos textuais, inclusive curtos, precisam aparecer em ordem");
     }
 
     /** Roda o readScript no node com uma pagina falsa propria. */

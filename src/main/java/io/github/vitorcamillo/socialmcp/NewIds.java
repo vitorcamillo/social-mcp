@@ -403,8 +403,7 @@ final class NewIds {
     /**
      * Diz se o texto exibido (itemTexto) contem o texto digitado inteiro (textoCompleto), aceitando
      * que a rede encurte links: corta textoCompleto nas URLs (PADRAO_URL) e exige cada segmento
-     * restante dentro de itemTexto, em ordem. Segmentos curtos nao avancam a busca, mas e necessario
-     * encontrar ao menos um segmento comparavel (3 ou mais caracteres sem espacos).
+     * restante nao vazio dentro de itemTexto, em ordem.
      */
     public static boolean cobreSegmentos(String itemTexto, String textoCompleto) {
         if (normEspacos(textoCompleto).isEmpty()) return false;
@@ -413,24 +412,24 @@ final class NewIds {
         Matcher m = PADRAO_URL.matcher(textoCompleto);
         int inicio = 0;
         int busca = 0;
-        boolean comparavel = false;
+        boolean encontrouTexto = false;
         while (m.find()) {
             String segmento = textoCompleto.substring(inicio, m.start());
-            if (normEspacos(segmento).replace(" ", "").length() >= 3) comparavel = true;
+            if (!normEspacos(segmento).isEmpty()) encontrouTexto = true;
             busca = avancaSegmento(item, segmento, busca);
             if (busca < 0) return false;
             inicio = m.end();
         }
         String finalSegmento = textoCompleto.substring(inicio);
-        if (normEspacos(finalSegmento).replace(" ", "").length() >= 3) comparavel = true;
-        return comparavel && avancaSegmento(item, finalSegmento, busca) >= 0;
+        if (!normEspacos(finalSegmento).isEmpty()) encontrouTexto = true;
+        return encontrouTexto && avancaSegmento(item, finalSegmento, busca) >= 0;
     }
 
     /** Procura o segmento em item a partir de busca; devolve a posicao apos o fim do achado, ou -1
-     *  se nao achou. Segmento curto (<3 chars sem espacos, apos normEspacos) nao avanca. */
+     *  se nao achou. Segmentos vazios apos normEspacos nao avancam. */
     private static int avancaSegmento(String item, String bruto, int busca) {
         String seg = normEspacos(bruto);
-        if (seg.replace(" ", "").length() < 3) return busca;
+        if (seg.isEmpty()) return busca;
         int achou = item.indexOf(seg, busca);
         return achou < 0 ? -1 : achou + seg.length();
     }

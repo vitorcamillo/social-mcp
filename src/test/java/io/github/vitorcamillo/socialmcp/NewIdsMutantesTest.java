@@ -348,9 +348,9 @@ class NewIdsMutantesTest {
     }
 
     @Test
-    void cobreSegmentosContinuaQuandoSegmentoCurtoNaoAvanca() {
-        assertTrue(NewIds.cobreSegmentos("fim", "a https://exemplo.com/x fim"),
-                "segmento curto devolve busca==0 e nao pode ser tratado como falha");
+    void cobreSegmentosExigeSegmentoInicialCurto() {
+        assertFalse(NewIds.cobreSegmentos("fim", "a https://exemplo.com/x fim"),
+                "segmento curto ausente nao pode ser ignorado");
     }
 
     @Test
