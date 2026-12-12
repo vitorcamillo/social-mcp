@@ -111,6 +111,7 @@ public class Tools {
                 case "social_screenshot" -> screenshot(args);
                 case "social_draft_batch" -> draftBatch(args);
                 case "social_action" -> action(args);
+                case "social_actions" -> actions(args);
                 case "social_probe" -> probe(args);
                 case "social_find_duplicates" -> findDuplicates(args);
                 case "social_resolve_incerteza" -> resolverIncerteza(args);
@@ -404,6 +405,20 @@ public class Tools {
             return draftResponse(label.isBlank() ? plan.label() : label, plan.steps(), origem);
         }
         return runReadOnly(plan);
+    }
+
+    /** social_actions: catalogo das acoes prontas por rede (so le as receitas; sem navegador). */
+    private String actions(JsonNode args) {
+        String network = args.path("network").asText("");
+        java.util.List<String> redes;
+        if (network.isBlank()) {
+            redes = new java.util.ArrayList<>(store.knownNetworks());
+        } else {
+            requireNetwork(network);
+            redes = java.util.List.of(network);
+        }
+        return Json.writePretty(ActionCatalog.montar(recipes.dir(),
+                store.batchesDir().getParent().resolve("provas.json"), redes, args.path("filtro").asText("")));
     }
 
     static void validateActionState(String state, boolean readOnly) {
@@ -1454,6 +1469,17 @@ public class Tools {
                 return runSetFile(d, a, out, batch, passoIdx);
             }
             case "extract" -> {
+                if ("controls".equals(a.path("what").asText(""))) {
+                    // mesma leitura do social_inspect, mas no meio do lote: mapeia tela que so
+                    // existe depois de um clique (modal), ja que o Chrome fecha ao fim do lote
+                    int max = Controls.clampMaxControls(a);
+                    Object raw = d.executeScript(Controls.inspectScript(max));
+                    JsonNode bruto = Json.parse(raw == null ? "{\"controls\":[]}" : String.valueOf(raw));
+                    JsonNode controles = Controls.sanitizeResult(network, safe(() -> d.getCurrentUrl()), bruto, max)
+                            .path("controles");
+                    out.set("extraido", controles);
+                    return "extraiu " + controles.size() + " controles";
+                }
                 ArrayNode lista = extract(d, a);
                 out.set("extraido", lista);
                 return "extraiu " + lista.size() + " itens";
@@ -1610,6 +1636,7 @@ public class Tools {
         NewIds.Novo novo;
         // idCrescente: so aceita id decimal maior que toda a captura (item antigo fora dela nao conta)
         boolean crescente = a.path("idCrescente").asBoolean(false);
+        boolean provadoNoEnvio = false;
         if (a.path("responseProof").asBoolean(false)) {
             PublishTrace trace = traces.get(name);
             if (trace == null) {
@@ -1625,7 +1652,12 @@ public class Tools {
             };
             if (crescente) correlacao = correlacao.and(id -> NewIds.maiorQueTodos(id, c.ids()));
             try {
-                novo = NewIds.verificar(d::executeScript, NewIds.real(), spec, c.ids(), expect, timeout, correlacao);
+                // Com responseProof o texto ja esta provado no envio: o id so entra no trace se veio
+                // na resposta de um POST cujo corpo levava o texto esperado. Exigir o mesmo texto no
+                // item do DOM abortava depois de publicar quando a rede nao o exibe na lista (grade
+                // do Instagram desde 28/11: 27 lotes publicados e dados como abortados).
+                novo = NewIds.verificar(d::executeScript, NewIds.real(), spec, c.ids(), expect, timeout, correlacao, true);
+                provadoNoEnvio = true;
             } catch (IllegalStateException e) {
                 throw new IllegalStateException(e.getMessage() + " | trace: " + trace.diagnostico(), e);
             }
@@ -1642,7 +1674,7 @@ public class Tools {
         String info = "id novo em '" + name + "': " + corta(novo.id(), 120);
         if (novo.outros() > 0) info += " (ATENCAO: mais " + novo.outros() + " itens novos)";
         String textoCompleto = textoDigitadoDoLote(a, batch, passoIdx);
-        if (!textoCompleto.isBlank() && !NewIds.cobreSegmentos(novo.texto(), textoCompleto)) {
+        if (!provadoNoEnvio && !textoCompleto.isBlank() && !NewIds.cobreSegmentos(novo.texto(), textoCompleto)) {
             out.put("textoDivergente", true);
             info += " (ATENCAO: texto exibido nao cobre o texto digitado inteiro)";
         }
@@ -2320,7 +2352,7 @@ public class Tools {
                           "credentials": { "type": "string", "enum": ["include", "omit", "same-origin"], "description": "request: credentials do fetch (padrao include; omit para API com Bearer que recusa CORS com credenciais, ex.: PDS do Bluesky)" },
                           "csrf": { "type": "object", "description": "request: {cookie, header?, bodyField?}: valor do cookie (document.cookie) vai no header e/ou no corpo (bodyField: caminho por pontos no JSON ou campo do form; exige content-type JSON ou form)" },
                           "auth": { "type": "object", "description": "request: {header, prefix?, from: cookie|localStorage|sessionStorage|element-json, key (cookie/storage) ou selector (element-json), path? (pontos no JSON; obrigatorio em element-json), bodyField? (token sem prefixo no corpo JSON/form; header ou bodyField obrigatorio)}: token lido na pagina, nunca gravado; ausente = passo falha antes do fetch" },
-                          "what": { "type": "string", "enum": ["links", "text"], "description": "extract: o que extrair da pagina" },
+                          "what": { "type": "string", "enum": ["links", "text", "controls"], "description": "extract: o que extrair da pagina; controls = lista de controles como o social_inspect (maxControls opcional), para mapear tela que so aparece depois de um clique do lote (modal)" },
                           "match": { "type": "string", "description": "extract: substring filtro (href ou linha de texto)" },
                           "description": { "type": "string", "description": "o que este passo faz, em portugues" }
                         }
@@ -2340,6 +2372,17 @@ public class Tools {
                     "action": { "type": "string", "description": "list_posts|list_videos|list_reels|list_community|get_post|get_profile|read_inbox|read_notifications|read_mentions|read_comments|read_requests|create_post|create_photo_post|community_post|edit_post|edit_title|edit_profile|delete_post|delete_community_post|reply|follow|like|unfollow|unlike (ate 3 sufixos de variante, ex: delete_post_ui, reply_comment_ui)" },
                     "params": { "type": "object", "description": "valores dos params declarados na receita, ex: postId=123 vira {postId: 123}" },
                     "label": { "type": "string", "description": "rotulo do lote; padrao '<rede> <acao> <params resumidos>'" }
+                  }
+                }
+              },
+              {
+                "name": "social_actions",
+                "description": "Catalogo das acoes PRONTAS por rede (somente leitura, sem navegador): para cada rede lista as acoes de leitura, as de escrita (params, se ja foi provada num lote real, ajuda dos params) e as nao suportadas com o motivo. Consulte ANTES de montar lote na mao ou de dizer que algo nao existe: se a acao esta aqui, chame social_action com o nome e os params listados. filtro reduz a lista (ex.: 'profile' para edicao de perfil, 'post', 'reply').",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "network": { "type": "string", "description": "uma rede; vazio = todas" },
+                    "filtro": { "type": "string", "description": "trecho do nome da acao, ex.: profile" }
                   }
                 }
               },

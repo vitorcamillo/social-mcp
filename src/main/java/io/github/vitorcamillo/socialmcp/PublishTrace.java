@@ -497,7 +497,8 @@ public final class PublishTrace implements AutoCloseable {
         return switch (network) {
             case "bsky" -> path.equals("/xrpc/com.atproto.repo.createRecord") || path.equals("/xrpc/com.atproto.repo.applyWrites");
             case "mastodon" -> host.equals("mastodon.social") && path.equals("/api/v1/statuses");
-            case "x" -> path.matches("^/i/api/graphql/[A-Za-z0-9_-]+/CreateTweet$");
+            // 11/12: o X passou a publicar tambem por api.x.com/graphql/<id>/CreateTweet (sem /i/api)
+            case "x" -> path.matches("^(/i/api)?/graphql/[A-Za-z0-9_-]+/CreateTweet$");
             case "pinterest" -> path.equals("/resource/PinResource/create/");
             case "reddit" -> path.matches(REDDIT_COMMENT_PATH) || redditPostPath(path);
             default -> true;

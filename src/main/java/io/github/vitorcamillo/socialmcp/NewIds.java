@@ -322,6 +322,16 @@ final class NewIds {
      */
     static Novo verificar(Function<String, Object> exec, Relogio r, Spec s, Set<String> antes,
                           String expect, long timeoutMs, Predicate<String> correlacao) throws InterruptedException {
+        return verificar(exec, r, s, antes, expect, timeoutMs, correlacao, false);
+    }
+
+    /**
+     * correlatoDispensaTexto: item cujo id passa na correlacao (veio na resposta do envio do texto)
+     * vale mesmo sem exibir o texto na lista; os demais itens continuam filtrados pelo texto.
+     */
+    static Novo verificar(Function<String, Object> exec, Relogio r, Spec s, Set<String> antes,
+                          String expect, long timeoutMs, Predicate<String> correlacao,
+                          boolean correlatoDispensaTexto) throws InterruptedException {
         boolean comTexto = expect != null && !expect.isEmpty();
         String js = readScript(s, comTexto);
         Pattern re = regex(s.idRegex());
@@ -354,7 +364,8 @@ final class NewIds {
                     ancoras++;
                     continue;
                 }
-                if (comTexto && !textoCasa(item.texto(), expect)) continue;
+                if (comTexto && !textoCasa(item.texto(), expect)
+                        && !(correlatoDispensaTexto && correlacao != null && correlacao.test(id))) continue;
                 compativeis.putIfAbsent(id, item.texto() != null ? item.texto() : "");
             }
             Map.Entry<String, String> escolhido = null;

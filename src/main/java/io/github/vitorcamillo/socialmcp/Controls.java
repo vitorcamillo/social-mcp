@@ -104,11 +104,15 @@ function selector(node){
 }
 const controls=[];let omitted=0;
 for(const root of roots){
-  for(const e of root.querySelectorAll('input,textarea,select,button,[role="button"],[contenteditable]:not([contenteditable="false"])')){
+  // Dialogo aberto primeiro: e o que se esta mapeando, e a pagina de fundo (feed) esgotava o limite.
+  const todos=Array.from(root.querySelectorAll('input,textarea,select,button,[role="button"],[contenteditable]:not([contenteditable="false"])'));
+  const noDialogo=e=>!!e.closest('[role="dialog"],dialog[open],[aria-modal="true"]');
+  for(const e of todos.filter(noDialogo).concat(todos.filter(e=>!noDialogo(e)))){
     const tag=e.tagName.toUpperCase(), type=attr(e,'type').toLowerCase();
     if(type==='hidden'||type==='password')continue;
     const box=e.getBoundingClientRect(), style=getComputedStyle(e);
-    if(!box.width||!box.height||style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')continue;
+    // Campo de arquivo costuma ficar escondido atras de um botao: entra mesmo invisivel (set_file o usa).
+    if(type!=='file'&&(!box.width||!box.height||style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse'))continue;
     const id=attr(e,'id'), name=attr(e,'name'), role=attr(e,'role');
     // Only associated labels and metadata; never input values or editable contents.
     const labelTexts=e.labels?Array.from(e.labels,x=>x.innerText||'').join(' '):'';

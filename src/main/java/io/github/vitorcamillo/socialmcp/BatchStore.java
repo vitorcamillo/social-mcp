@@ -1185,8 +1185,8 @@ public class BatchStore {
 
     static void validateExtract(JsonNode a, int idx) {
         String what = a.path("what").asText("");
-        if (!what.equals("links") && !what.equals("text")) {
-            throw new IllegalArgumentException("acao " + idx + ": extract exige what=links|text");
+        if (!what.equals("links") && !what.equals("text") && !what.equals("controls")) {
+            throw new IllegalArgumentException("acao " + idx + ": extract exige what=links|text|controls");
         }
         JsonNode m = a.get("match");
         if (m != null && !m.isNull() && !m.isTextual()) throw new IllegalArgumentException("acao " + idx + ": extract match deve ser string");

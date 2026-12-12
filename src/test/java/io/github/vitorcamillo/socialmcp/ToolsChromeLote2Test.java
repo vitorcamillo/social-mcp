@@ -110,6 +110,8 @@ class ToolsChromeLote2Test {
         cf.pagina("/lista", LISTA);
         cf.pagina("/req", REQ);
         cf.pagina("/pub8", PUB8);
+        // grade que nao exibe o texto no item novo (Instagram desde 28/11)
+        cf.pagina("/pub9", PUB1.replace("textContent='texto prova oito'", "textContent=''"));
         cf.pagina("/pub1", PUB1);
         cf.resposta("/xrpc/com.atproto.repo.createRecord", 200, "application/json; charset=utf-8",
                 "{\"uri\":\"at://did:plc:teste/app.bsky.feed.post/novopost1\",\"cid\":\"cid1\"}");
@@ -662,6 +664,37 @@ class ToolsChromeLote2Test {
             JsonNode novo = r.path("passos").get(4);
             assertTrue(novo.path("ok").asBoolean(false), r.toString());
             assertEquals("novopost1", novo.path("idNovo").asText(), r.toString());
+        } finally {
+            Tools.pausa = original;
+        }
+    }
+
+    /** Regressao 12/12: o id veio da resposta do envio do texto; a lista nao precisa exibi-lo. */
+    @Test
+    @Order(12)
+    @Timeout(60)
+    void verifyComResponseProofAceitaItemSemTextoNaLista() throws Exception {
+        String texto = "texto prova oito";
+        String corpo = "{\"uri\":\"at://did:plc:teste/app.bsky.feed.post/novopost1\",\"cid\":\"cid1\"}";
+        TypeText.Pausa original = Tools.pausa;
+        AtomicBoolean armado = new AtomicBoolean(false);
+        Tools.pausa = traceFalsoNoLugarDoReal(texto, corpo, armado, original);
+        try {
+            String id = preparar("""
+                    [{"network":"bluesky","kind":"goto","url":"https://bsky.app/pub9","description":"abrir"},
+                     {"network":"bluesky","kind":"capture_ids","selector":"css:li","attr":"data-id","name":"x","stableMs":1000,"waitMs":2000,"responseProof":true,"expect":"texto prova oito","description":"capturar"},
+                     {"network":"bluesky","kind":"type","selector":"css:#vazio","text":"texto prova oito","description":"digitar"},
+                     {"network":"bluesky","kind":"click","selector":"css:#pub","description":"publicar"},
+                     {"network":"bluesky","kind":"verify_new_id","selector":"css:li","attr":"data-id","name":"x","expect":"texto prova oito","responseProof":true,"timeoutMs":8000,"description":"novo"}]
+                    """, true);
+            JsonNode r = executar(id);
+            assertTrue(armado.get(), "hook devia ter armado o trace antes do verify");
+            assertFalse(r.path("abortado").asBoolean(true), r.toString());
+            JsonNode novo = r.path("passos").get(4);
+            assertTrue(novo.path("ok").asBoolean(false), r.toString());
+            assertEquals("novopost1", novo.path("idNovo").asText(), r.toString());
+            assertFalse(novo.path("textoDivergente").asBoolean(false), r.toString());
+            assertEquals("forte", r.path("conferencia").asText(), r.toString());
         } finally {
             Tools.pausa = original;
         }

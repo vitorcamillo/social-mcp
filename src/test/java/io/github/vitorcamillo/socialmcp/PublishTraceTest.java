@@ -607,6 +607,28 @@ class PublishTraceTest {
         deleteTrace.close();
     }
 
+    /** Regressao 11/12: o X publica tambem por api.x.com/graphql/<id>/CreateTweet (sem /i/api). */
+    @Test
+    void capturaTweetXPeloCaminhoGraphqlSemIApi() throws Exception {
+        FakeCdp cdp = new FakeCdp();
+        cdp.response = Json.obj().put("body", "{\"data\":{\"create_tweet\":{\"tweet_results\":{\"result\":{\"rest_id\":\"1850000000000000009\"}}}}}")
+                .put("base64Encoded", false);
+        PublishTrace trace = PublishTrace.start(cdp, "x", TEXT);
+        cdp.publicationRequest("x-api", "https://api.x.com/graphql/1pSLhrrFuwTJxuURnf1mEA/CreateTweet", "POST", TEXT);
+        cdp.response("x-api", 200);
+        assertTrue(cdp.awaitBody());
+        waitForId(trace, "1850000000000000009");
+        assertDoesNotThrow(() -> trace.assertMatched("1850000000000000009"));
+        trace.close();
+
+        FakeCdp outro = new FakeCdp();
+        PublishTrace outroTrace = PublishTrace.start(outro, "x", TEXT);
+        outro.publicationRequest("x-outro", "https://api.x.com/outra/graphql/abc/CreateTweet", "POST", TEXT);
+        outro.response("x-outro", 200);
+        assertNadaCapturadoComEventosCompletos(outro, outroTrace);
+        outroTrace.close();
+    }
+
     @Test
     void capturaTweetXNosHostsTwitterERejeitaHostComPrefixo() throws Exception {
         String response = "{\"data\":{\"create_tweet\":{\"tweet_results\":{\"result\":{\"rest_id\":\"1850000000000000003\"}}}}}";

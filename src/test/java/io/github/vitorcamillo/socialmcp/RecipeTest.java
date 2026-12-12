@@ -395,6 +395,24 @@ class RecipeTest {
     }
 
     @Test
+    void confereOmitidoViraTextoInteiroNormalizado() throws Exception {
+        Store s = storeComReceita();
+        Files.writeString(s.home.resolve("recipes").resolve("pinterest.json"), """
+                {"network":"pinterest","actions":{"get_post_eco":{"readOnly":true,"params":["text","confere"],
+                 "textField":"text","steps":[{"kind":"goto","url":"https://br.pinterest.com/"},
+                 {"kind":"verify_text","expect":"{{confere}}"}]}}}""");
+        Recipes r = new Recipes(s);
+        Recipes.Plan auto = r.prepare("pinterest", "get_post_eco", Json.obj().put("text", " Linha um\n\nlinha  dois "));
+        assertEquals("Linha um linha dois", auto.steps().get(1).get("expect").asText());
+        // confere informado continua valendo
+        Recipes.Plan manual = r.prepare("pinterest", "get_post_eco",
+                Json.obj().put("text", "Linha um").put("confere", "um"));
+        assertEquals("um", manual.steps().get(1).get("expect").asText());
+        // sem o texto, o erro continua sendo do param que falta
+        assertThrows(IllegalArgumentException.class, () -> r.prepare("pinterest", "get_post_eco", Json.obj()));
+    }
+
+    @Test
     void paramPatternsCasaENaoCasa() throws Exception {
         Recipes r = new Recipes(storeYoutube("{\"commentId\":{\"regex\":\"[A-Za-z0-9_-]+\",\"erro\":\"commentId de RESPOSTA tem ponto; use o do pai\"}}"));
         Recipes.Plan p = r.prepare("youtube", "reply_comment_ui", Json.obj().put("commentId", "abc-123"));

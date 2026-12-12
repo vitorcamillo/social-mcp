@@ -119,8 +119,13 @@ public class Recipes {
         JsonNode recipe = load(network);
         JsonNode def = recipe.path("actions").path(action);
         if (!def.isObject()) {
+            java.util.List<String> existentes = new java.util.ArrayList<>();
+            recipe.path("actions").fieldNames().forEachRemaining(existentes::add);
+            java.util.Collections.sort(existentes);
             throw new IllegalArgumentException("acao '" + action + "' nao mapeada para a rede '" + network
-                    + "'; use scripts/redes/mapear-rede.sh " + network + " " + action);
+                    + "'. Acoes existentes nesta rede: " + existentes
+                    + " (detalhes: social_actions); para mapear uma nova use scripts/redes/mapear-rede.sh "
+                    + network + " " + action);
         }
         if (def.hasNonNull("naoSuportado")) {
             throw new IllegalArgumentException("acao '" + action + "' nao e suportada na rede '" + network
@@ -134,6 +139,15 @@ public class Recipes {
             if (declarados.contains(g)) {
                 throw new IllegalArgumentException("receita invalida: param '" + g + "' e reservado (gerado pelo MCP: " + GERADOS + ")");
             }
+        }
+        // confere omitido = texto inteiro com espacos normalizados (o que o gate exige e o que todos
+        // os lotes fortes usaram); quem chama so informa confere quando quer um trecho proprio.
+        String campoTexto = def.path("textField").asText("");
+        if (declarados.contains("confere") && !p.has("confere") && !campoTexto.isBlank()
+                && p.path(campoTexto).isValueNode() && !p.path(campoTexto).isNull()) {
+            ObjectNode comConfere = ((ObjectNode) p).deepCopy();
+            comConfere.put("confere", p.get(campoTexto).asText().replaceAll("\\s+", " ").strip());
+            p = comConfere;
         }
         for (Iterator<String> it = p.fieldNames(); it.hasNext(); ) {
             String k = it.next();
