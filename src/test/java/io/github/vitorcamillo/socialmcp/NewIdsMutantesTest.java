@@ -367,9 +367,9 @@ class NewIdsMutantesTest {
     }
 
     @Test
-    void cobreSegmentosSegmentoFinalCurtoSemAcharDevolveTrue() {
-        assertTrue(NewIds.cobreSegmentos("qualquer", "ab"),
-                "segmento final curto devolve busca (0), que conta como >= 0");
+    void cobreSegmentosSegmentoFinalCurtoSemConteudoComparavelDevolveFalse() {
+        assertFalse(NewIds.cobreSegmentos("qualquer", "ab"),
+                "segmento curto isolado nao comprova conteudo comparavel");
     }
 
     @Test

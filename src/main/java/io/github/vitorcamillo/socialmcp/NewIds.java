@@ -204,7 +204,7 @@ final class NewIds {
             ref = true;
             if (novo.compareTo(new java.math.BigInteger(a)) <= 0) return false;
         }
-        return ref || antes.isEmpty();
+        return ref;
     }
 
     static String idDe(String raw, Pattern re) {
@@ -403,21 +403,27 @@ final class NewIds {
     /**
      * Diz se o texto exibido (itemTexto) contem o texto digitado inteiro (textoCompleto), aceitando
      * que a rede encurte links: corta textoCompleto nas URLs (PADRAO_URL) e exige cada segmento
-     * restante dentro de itemTexto, em ordem. Segmento com menos de 3 caracteres sem espacos (apos
-     * normEspacos) e descartado; textoCompleto vazio nao tem nada a conferir (true).
+     * restante dentro de itemTexto, em ordem. Segmentos curtos nao avancam a busca, mas e necessario
+     * encontrar ao menos um segmento comparavel (3 ou mais caracteres sem espacos).
      */
     public static boolean cobreSegmentos(String itemTexto, String textoCompleto) {
-        if (normEspacos(textoCompleto).isEmpty()) return true;
+        if (normEspacos(textoCompleto).isEmpty()) return false;
         String item = normEspacos(itemTexto);
+        if (item.isEmpty()) return false;
         Matcher m = PADRAO_URL.matcher(textoCompleto);
         int inicio = 0;
         int busca = 0;
+        boolean comparavel = false;
         while (m.find()) {
-            busca = avancaSegmento(item, textoCompleto.substring(inicio, m.start()), busca);
+            String segmento = textoCompleto.substring(inicio, m.start());
+            if (normEspacos(segmento).replace(" ", "").length() >= 3) comparavel = true;
+            busca = avancaSegmento(item, segmento, busca);
             if (busca < 0) return false;
             inicio = m.end();
         }
-        return avancaSegmento(item, textoCompleto.substring(inicio), busca) >= 0;
+        String finalSegmento = textoCompleto.substring(inicio);
+        if (normEspacos(finalSegmento).replace(" ", "").length() >= 3) comparavel = true;
+        return comparavel && avancaSegmento(item, finalSegmento, busca) >= 0;
     }
 
     /** Procura o segmento em item a partir de busca; devolve a posicao apos o fim do achado, ou -1

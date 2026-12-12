@@ -501,7 +501,9 @@ class NewIdsTest {
                 "lixo no meio do texto exibido nao passa");
         assertFalse(NewIds.cobreSegmentos("Segunda tem jogo Garanta", "Garanta Segunda tem jogo"),
                 "segmentos fora de ordem nao passam");
-        assertTrue(NewIds.cobreSegmentos("qualquer", ""), "textoCompleto vazio: nada a conferir");
+        assertFalse(NewIds.cobreSegmentos("qualquer", ""), "textoCompleto vazio nao comprova conteudo");
+        assertFalse(NewIds.textoCasa("", "https://example.com"), "URL sem texto exibido nao comprova conteudo");
+        assertFalse(NewIds.textoCasa("texto alheio", "Oi https://example.com"), "segmento curto ausente nao comprova conteudo");
     }
 
     /** Roda o readScript no node com uma pagina falsa propria. */
@@ -550,7 +552,7 @@ class NewIdsTest {
         assertFalse(NewIds.maiorQueTodos("", antes));
         // captura sem nenhum id numerico: sem referencia, recusa
         assertFalse(NewIds.maiorQueTodos("5", Set.of("abc")));
-        assertTrue(NewIds.maiorQueTodos("5", Set.of()));
+        assertFalse(NewIds.maiorQueTodos("5", Set.of()));
     }
 
     @Test
