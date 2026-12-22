@@ -95,12 +95,15 @@ class ToolsReceitasConsertoTest {
         chrome.pagina("/inbox", """
                 <html><body>
                 <div id="lista"><i data-visualcompletion="css-img"></i></div>
+                <input id="senha" type="password" value="valor-ficticio">
+                <i id="oculta" style="display:none"></i>
                 <div id="carregando"><div></div></div>
                 <div id="cheia">conversa A<br>conversa B</div>
                 </body></html>
                 """);
         chrome.pagina("/toot", """
                 <html><head><style>.invisible{font-size:0;line-height:0;display:inline-block;width:0;height:0;position:absolute}</style></head><body>
+                <p>Antes https://<br>reservaja.uk/eventos/fever/sha<br>kira-las-881295 depois</p>
                 <p>Veja <a href="https://reservaja.uk/eventos/fever/shakira-las-881295"><span class="invisible">https://</span><span class="ellipsis">reservaja.uk/eventos/fever/sha</span><span class="invisible">kira-las-881295</span></a> hoje</p>
                 </body></html>
                 """);
@@ -190,6 +193,37 @@ class ToolsReceitasConsertoTest {
         assertDoesNotThrow(() -> BatchStore.validateExtract(
                 Json.obj().put("kind", "extract").put("what", "text").put("selector", "css:#lista")
                         .put("vazio", "(vazio)").put("vazioProva", "css:#lista i"), 0));
+    }
+
+    @Test
+    @Timeout(60)
+    void erroDeLeituraNaoConfirmaEstado() throws Exception {
+        var acoes = Json.M.createArrayNode().add(irPara("/perfil"));
+        acoes.add(acao("verify_text").put("selector", "css:#ausente")
+                .put("expect", "Seguir").put("jaFeito", "indisponivel"));
+        JsonNode resumo = executar(acoes);
+        assertTrue(resumo.path("abortado").asBoolean());
+        assertFalse(resumo.path("jaNoEstado").asBoolean());
+        assertTrue(resumo.path("motivo").asText().contains("indisponivel"), resumo.toString());
+    }
+
+    @Test
+    @Timeout(60)
+    void extractBloqueiaSenha() throws Exception {
+        var acoes = Json.M.createArrayNode().add(irPara("/inbox"));
+        acoes.add(acao("extract").put("what", "text").put("selector", "css:#senha"));
+        JsonNode resumo = executar(acoes);
+        assertFalse(resumo.toString().contains("valor-ficticio"));
+        assertTrue(resumo.path("abortado").asBoolean());
+    }
+
+    @Test
+    @Timeout(60)
+    void provaOcultaNaoConfirmaListaVazia() throws Exception {
+        var acoes = Json.M.createArrayNode().add(irPara("/inbox"));
+        acoes.add(acao("extract").put("what", "text").put("selector", "css:#carregando")
+                .put("vazio", "(sem conversas)").put("vazioProva", "css:#oculta"));
+        assertTrue(executar(acoes).path("motivo").asText().contains("sem a prova de lista vazia"));
     }
 
     // ---------- 3. lote com jaNoEstado ----------
@@ -295,6 +329,7 @@ class ToolsReceitasConsertoTest {
         assertFalse(resumo.path("abortado").asBoolean(false), resumo.toString());
         JsonNode extraido = resumo.path("passos").get(1).path("extraido");
         assertTrue(extraido.isArray(), resumo.toString());
+        assertEquals("reservaja.uk/eventos/fever/sha", extraido.path(0).asText(), extraido.toString());
         boolean achou = false;
         for (JsonNode linha : extraido) {
             if (linha.asText().contains("https://reservaja.uk/eventos/fever/shakira-las-881295")) {

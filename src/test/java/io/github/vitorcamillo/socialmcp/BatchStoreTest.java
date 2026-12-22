@@ -20,6 +20,15 @@ class BatchStoreTest {
     @TempDir
     Path tmp;
 
+    @Test
+    void extractRejeitaProvaIsoladaOuNaoTextual() {
+        ObjectNode extrair = Json.obj().put("kind", "extract").put("what", "text").put("selector", "css:#lista");
+        assertThrows(IllegalArgumentException.class, () -> BatchStore.validateExtract(extrair.putNull("vazioProva"), 0));
+        assertThrows(IllegalArgumentException.class, () -> BatchStore.validateExtract(extrair.put("vazioProva", ""), 0));
+        extrair.put("vazio", "(vazio)");
+        assertThrows(IllegalArgumentException.class, () -> BatchStore.validateExtract(extrair.put("vazioProva", 1), 0));
+    }
+
     /** Store de teste com gate que passa (exit 0): approve exige gate configurado. */
     private Store store() {
         return storeGate("exit 0");

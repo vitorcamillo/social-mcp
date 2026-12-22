@@ -1207,7 +1207,8 @@ public class BatchStore {
         if (a.has("vazio") && (!comSel || !a.get("vazio").isTextual() || a.get("vazio").asText().isBlank())) {
             throw new IllegalArgumentException("acao " + idx + ": extract vazio exige selector e texto (marcador de lista vazia)");
         }
-        if (a.has("vazio") == a.path("vazioProva").asText("").isBlank()) {
+        if (a.has("vazio") != a.has("vazioProva")
+                || (a.has("vazioProva") && (!a.get("vazioProva").isTextual() || a.get("vazioProva").asText().isBlank()))) {
             throw new IllegalArgumentException("acao " + idx + ": extract vazio e vazioProva (seletor que prova a lista vazia) andam juntos");
         }
     }

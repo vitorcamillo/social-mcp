@@ -1524,7 +1524,8 @@ public class Tools {
         if (exact && sel.isBlank()) {
             throw new IllegalArgumentException("verify_text exact exige selector");
         }
-        String visto = "";
+        String visto = null;
+        String erro = "";
         for (int tentativa = 1; tentativa <= VERIFY_TENTATIVAS; tentativa++) {
             if (sel.isBlank()) {
                 if (textoConfere(BrowserPool.visibleText(d, 300_000), expect, false)) return "texto verificado";
@@ -1533,13 +1534,14 @@ public class Tools {
                     visto = RealClick.text(el(d, sel));
                     if (textoConfere(visto, expect, exact)) return exact ? "texto exato verificado no elemento" : "texto verificado no elemento";
                 } catch (Exception e) {
-                    visto = "(elemento indisponivel: " + e.getMessage() + ")";
+                    visto = null;
+                    erro = "(elemento indisponivel: " + e.getMessage() + ")";
                 }
             }
             if (tentativa < VERIFY_TENTATIVAS) pausa.dormir(1_000);
         }
         String jaFeito = a.path("jaFeito").asText("");
-        if (!sel.isBlank() && !jaFeito.isBlank() && textoConfere(visto, jaFeito, false)) {
+        if (visto != null && !jaFeito.isBlank() && textoConfere(visto, jaFeito, false)) {
             throw new JaNoEstado("elemento '" + sel + "' ja mostra '" + jaFeito + "' (texto: '" + corta(visto, 120)
                     + "'): o alvo ja esta no estado que a acao produziria; nada foi clicado");
         }
@@ -1548,7 +1550,7 @@ public class Tools {
                     + VERIFY_TENTATIVAS + " tentativas)");
         }
         throw new IllegalStateException("verify_text falhou: elemento '" + sel + "' " + (exact ? "nao e exatamente '" : "nao contem '") + expect
-                + "' (texto: '" + corta(visto, 120) + "'; " + VERIFY_TENTATIVAS + " tentativas)");
+                + "' (texto: '" + corta(visto == null ? erro : visto, 120) + "'; " + VERIFY_TENTATIVAS + " tentativas)");
     }
 
     /** verify_text com jaFeito: o alvo ja esta no estado final (ex.: "Seguindo"); nao e defeito da receita. */
@@ -2134,7 +2136,7 @@ public class Tools {
             String txt = textoDoElemento(d, sel);
             if (a.has("vazio") && txt.isBlank()) {
                 String prova = a.path("vazioProva").asText("");
-                boolean provado = presente(d, prova);
+                boolean provado = presente(d::executeScript, prova, ShadowDom.visivelScript(prova));
                 txt = textoDoElemento(d, sel); // a lista pode ter chegado durante a espera da prova
                 if (txt.isBlank()) {
                     if (!provado) throw new IllegalStateException("extract: '" + sel
@@ -2212,7 +2214,11 @@ public class Tools {
 
     /** exec = executeScript da aba (seam de teste). Falha do navegador aqui e antes de qualquer clique: NaoAgiu. */
     static boolean presente(java.util.function.Function<String, Object> exec, String selector) throws InterruptedException {
-        String js = presencaScript(selector);
+        return presente(exec, selector, presencaScript(selector));
+    }
+
+    private static boolean presente(java.util.function.Function<String, Object> exec, String selector, String js)
+            throws InterruptedException {
         long fim = relogio.getAsLong() + PRESENCA_TIMEOUT_MS;
         while (true) {
             String r;

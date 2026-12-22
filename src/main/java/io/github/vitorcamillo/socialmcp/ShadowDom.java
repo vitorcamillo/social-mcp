@@ -23,13 +23,24 @@ public final class ShadowDom {
             + "var RJ_SKIP={STYLE:1,SCRIPT:1,TEMPLATE:1,LINK:1,NOSCRIPT:1};"
             // link quebrado em spans (Mastodon: <span class=invisible>https://</span><span class=ellipsis>...):
             // o innerText sai em varias linhas; na saida (sem tocar o DOM) vira a URL inteira do textContent
-            + "function rjLinkJoin(r,s){if(!s||!r.querySelectorAll){return s;}var as=r.querySelectorAll('a[href]');"
-            + "for(var i=0;i<as.length&&i<300;i++){var it=String(as[i].innerText||'');if(it.indexOf('\\n')<0){continue;}"
-            + "var tc=String(as[i].textContent||'').replace(/\\s+/g,'');if(/^https?:\\/\\/\\S+$/.test(tc)){s=s.split(it).join(tc);}}return s;}"
+            // Em caso de texto repetido, localiza o link pelos irmaos anteriores em cada nivel.
+            + "function rjLinkPos(root,a,s,it){var pos=s.indexOf(it);if(pos===s.lastIndexOf(it)){return pos;}"
+            + "var path=[];for(var n=a;n!==root;n=n.parentNode){path.push(n);}pos=0;"
+            + "while(path.length){var child=path.pop();for(var p=child.parentNode.firstChild;p!==child;p=p.nextSibling){"
+            + "if(p.nodeType===1&&(!p.getClientRects().length||RJ_SKIP[p.tagName])){continue;}"
+            + "var t=p.nodeType===3?p.data:(p.innerText||'');var words=t.match(/\\S+/g)||[];"
+            + "for(var j=0;j<words.length;j++){pos=s.indexOf(words[j],pos);if(pos<0){return -1;}pos+=words[j].length;}}}"
+            + "return s.indexOf(it,pos);}"
+            + "function rjLinkJoin(r){var s=r.innerText||'';if(!s||!r.querySelectorAll){return s;}"
+            + "var as=r.matches&&r.matches('a[href]')?[r]:r.querySelectorAll('a[href]');"
+            + "for(var i=Math.min(as.length,300)-1;i>=0;i--){var a=as[i],it=String(a.innerText||'');"
+            + "if(it.indexOf('\\n')<0||!a.getClientRects().length){continue;}"
+            + "var tc=String(a.textContent||'').replace(/\\s+/g,'');if(/^https?:\\/\\/\\S+$/.test(tc)){"
+            + "var pos=rjLinkPos(r,a,s,it);if(pos>=0){s=s.slice(0,pos)+tc+s.slice(pos+it.length);}}}return s;}"
             + "function rjText(doc){var out=[];rjRoots(doc,[]).forEach(function(r){"
-            + "if(r===doc){out.push(rjLinkJoin(doc,doc.body?(doc.body.innerText||''):''));}"
+            + "if(r===doc){out.push(doc.body?rjLinkJoin(doc.body):'');}"
             + "else{var cs=r.children||[];for(var i=0;i<cs.length;i++){"
-            + "if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]){out.push(rjLinkJoin(r,cs[i].innerText||''));}}}});"
+            + "if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]){out.push(rjLinkJoin(cs[i]));}}}});"
             + "return out.filter(function(s){return s;}).join('\\n');}"
             + "function rjLinks(doc,match){var seen=Object.create(null);var out=[];rjRoots(doc,[]).forEach(function(r){"
             + "var as=r.querySelectorAll('a[href]');for(var i=0;i<as.length;i++){var h=as[i].href;"
@@ -106,6 +117,14 @@ public final class ShadowDom {
         return "(function(){" + LIB + "return rjCount(document," + Json.write(s.parts) + ","
                 + (s.xp == null ? "null" : Json.write(TextNode.valueOf(s.xp))) + ","
                 + Json.write(TextNode.valueOf(expect == null ? "" : expect)) + ");})()";
+    }
+
+    static String visivelScript(String selector) {
+        Sel s = traduzir(selector);
+        return "(function(){" + LIB + "try{return rjEls(document," + Json.write(s.parts) + ","
+                + (s.xp == null ? "null" : Json.write(TextNode.valueOf(s.xp))) + ").some(function(el){"
+                + "return el.checkVisibility({visibilityProperty:true,opacityProperty:true});})?'1':'0';"
+                + "}catch(e){return 'erro:'+String(e.message||e);}})()";
     }
 
     /** Seletor traduzido para o JS: partes css (>>> resolvido) ou xpath; id: vira [id=...]. */
