@@ -249,15 +249,9 @@ class ToolsReceitasMutantesTest {
         assertFalse(resumo.path("abortado").asBoolean(false), resumo.toString());
         JsonNode extraido = resumo.path("passos").get(1).path("extraido");
         assertTrue(extraido.isArray(), resumo.toString());
-        boolean achouFale = false;
-        boolean contemFaleconosco = false;
-        for (JsonNode linha : extraido) {
-            String texto = linha.asText();
-            if ("Fale".equals(texto)) achouFale = true;
-            if (texto.contains("Faleconosco")) contemFaleconosco = true;
-        }
-        assertTrue(achouFale, resumo.toString());
-        assertFalse(contemFaleconosco, resumo.toString());
+        List<String> linhas = new ArrayList<>();
+        for (JsonNode linha : extraido) linhas.add(linha.asText());
+        assertEquals(List.of("Fale", "conosco"), linhas, resumo.toString());
     }
 
     // ---------- 7. link quebrado dentro de shadow DOM ----------
