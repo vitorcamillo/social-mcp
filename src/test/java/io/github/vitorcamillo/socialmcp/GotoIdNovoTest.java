@@ -110,4 +110,16 @@ class GotoIdNovoTest {
                         + gotoCom("https://[[novo:posts]].pinterest.com/") + "]")));
         assertTrue(e.getMessage().contains("so no path da url"), e.getMessage());
     }
+
+    @Test
+    void marcadorNoSeletorSoValeEmVerifyTextDepoisDoIdProvado() {
+        BatchStore bs = bs();
+        String le = "{\"network\":\"mastodon\",\"kind\":\"%s\",\"selector\":\"css:#p%s p\",\"expect\":\"oi\"}";
+        String par = "[" + cap("posts") + "," + ver("posts") + ",";
+        assertDoesNotThrow(() -> bs.draft("ok", Json.parse(par + le.formatted("verify_text", "[[novo:posts]]") + "]")));
+        for (String ruim : List.of(par + le.formatted("click", "[[novo:posts]]") + "]", par + le.formatted("verify_text", "[[novo:9]]") + "]",
+                par + le.formatted("verify_text", "[[novo:outro]]") + "]", "[" + le.formatted("verify_text", "[[novo:posts]]") + "]")) {
+            assertThrows(IllegalArgumentException.class, () -> bs.draft("ruim", Json.parse(ruim)), ruim);
+        }
+    }
 }

@@ -1379,7 +1379,7 @@ public class Tools {
     private static final java.util.regex.Pattern ID_NOVO_OK = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,200}");
 
     /**
-     * Troca cada [[novo:NOME]] do url pelo idNovo do verify_new_id com name NOME que deu ok antes
+     * Troca cada [[novo:NOME]] do url (goto) ou do selector (verify_text) pelo idNovo do verify_new_id com name NOME que deu ok antes
      * no mesmo lote. Sem marcador, devolve o url igual; marcador sem verify ok anterior, ou id
      * com caracteres que nao sao de id (ex.: / ?), falham o passo.
      */
@@ -1391,11 +1391,11 @@ public class Tools {
             String nome = m.group(1);
             String id = ids.get(nome);
             if (id == null) {
-                throw new IllegalStateException("goto: [[novo:" + nome
+                throw new IllegalStateException("[[novo:" + nome
                         + "]] sem verify_new_id ok anterior com esse name neste lote");
             }
             if (!ID_NOVO_OK.matcher(id).matches()) {
-                throw new IllegalStateException("goto: id novo com caracteres invalidos");
+                throw new IllegalStateException("id novo com caracteres invalidos");
             }
             sb.append(url, ultimo, m.start()).append(id);
             ultimo = m.end();
@@ -1563,7 +1563,7 @@ public class Tools {
      */
     private String runVerifyText(JavaDriverless d, JsonNode a) throws Exception {
         String expect = a.path("expect").asText();
-        String sel = a.path("selector").asText("");
+        String sel = resolverIdNovo(a.path("selector").asText(""), idsNovosLote);
         boolean exact = a.path("exact").asBoolean(false);
         if (exact && sel.isBlank()) {
             throw new IllegalArgumentException("verify_text exact exige selector");
@@ -1599,7 +1599,7 @@ public class Tools {
 
     /** A pagina aberta e a do item novo (id na url) e o elemento conferido mostra o texto digitado inteiro. */
     private boolean itemNovoMostra(JavaDriverless d, JsonNode a, String id, String texto) {
-        String sel = a.path("selector").asText("");
+        String sel = resolverIdNovo(a.path("selector").asText(""), idsNovosLote);
         if (sel.isBlank() || BatchStore.seletorDePaginaInteira(sel)) return false;
         try {
             return (d.getCurrentUrl() + " ").matches(".*[^A-Za-z0-9]" + java.util.regex.Pattern.quote(id) + "[^A-Za-z0-9].*")

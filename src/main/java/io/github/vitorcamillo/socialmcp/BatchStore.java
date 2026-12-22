@@ -1009,7 +1009,7 @@ public class BatchStore {
         }
     }
 
-    /** goto com [[novo:NOME]] exige verify_new_id com name NOME em indice anterior do mesmo lote. */
+    /** goto (url) ou verify_text (selector) com [[novo:NOME]] exige verify_new_id NOME em indice anterior do lote. */
     static void validateGotoIdNovo(JsonNode actions) {
         Set<String> verificados = new HashSet<>();
         int i = 0;
@@ -1017,8 +1017,8 @@ public class BatchStore {
             String kind = a.path("kind").asText("");
             if ("verify_new_id".equals(kind)) {
                 verificados.add(a.path("name").asText(""));
-            } else if ("goto".equals(kind)) {
-                java.util.regex.Matcher m = MARCADOR_GOTO_OK.matcher(a.path("url").asText(""));
+            } else if ("goto".equals(kind) || "verify_text".equals(kind)) {
+                java.util.regex.Matcher m = MARCADOR_GOTO_OK.matcher(a.path("goto".equals(kind) ? "url" : "selector").asText(""));
                 while (m.find()) {
                     String marcador = m.group();
                     String nome = marcador.substring("[[novo:".length(), marcador.length() - 2);
@@ -1163,6 +1163,11 @@ public class BatchStore {
     /** Seletor com >>> (shadow DOM) precisa ser css: com trechos nao vazios; xpath: exige expressao. */
     static void validateSelector(JsonNode a, int idx) {
         String sel = a.path("selector").asText("");
+        // o id provado so entra no seletor da conferencia; em outro passo o marcador iria literal ao DOM
+        if (sel.contains("[[novo:") && (!"verify_text".equals(a.path("kind").asText(""))
+                || MARCADOR_GOTO_OK.matcher(sel).replaceAll("X").contains("[[novo:"))) {
+            throw new IllegalArgumentException("acao " + idx + ": [[novo:NOME]] em seletor so vale em verify_text");
+        }
         try {
             ShadowDom.parts(sel);
         } catch (IllegalArgumentException e) {

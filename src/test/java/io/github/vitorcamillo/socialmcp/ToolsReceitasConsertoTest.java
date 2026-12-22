@@ -128,6 +128,10 @@ class ToolsReceitasConsertoTest {
 
     /** A grade de fotos do Facebook nao mostra a legenda: ela so e lida na pagina da foto nova. */
     private static String conferenciaDaFoto(String destino, String seletor) throws Exception {
+        return resultadoDaFoto(destino, seletor).path("conferencia").asText();
+    }
+
+    private static JsonNode resultadoDaFoto(String destino, String seletor) throws Exception {
         chrome.pagina("/grade", "<html><body><a data-id='1'></a><button id='b' onclick=\"var a=document.createElement('a');"
                 + "a.setAttribute('data-id','22');document.body.prepend(a)\">Postar</button></body></html>");
         for (String p : List.of("/foto/22", "/foto/222", "/alheia")) {
@@ -140,7 +144,7 @@ class ToolsReceitasConsertoTest {
         acoes.add(acao("verify_new_id").put("name", "g").put("selector", "css:a").put("attr", "data-id").put("timeoutMs", 3000)
                 .put("textoCompleto", "Show no sabado. Detalhes: https://reservaja.uk/eventos/fever/shakira-881295 Ate la!"));
         acoes.add(irPara(destino)).add(acao("verify_text").put("selector", seletor).put("expect", "Show no sabado."));
-        return executar(acoes).path("conferencia").asText();
+        return executar(acoes);
     }
 
     @Test
@@ -151,6 +155,19 @@ class ToolsReceitasConsertoTest {
         assertEquals("fraca", conferenciaDaFoto("/alheia", "css:#inteira"), "outra pagina nao prova");
         assertEquals("fraca", conferenciaDaFoto("/foto/2[[novo:g]]", "css:#inteira"), "id contido em outro nao prova");
         assertEquals("forte", conferenciaDaFoto("/foto/[[novo:g]]", "css:#inteira"));
+    }
+
+    @Test
+    @Timeout(120)
+    void seletorComIdProvadoNaoLeOutroPostDaMesmaPagina() throws Exception {
+        String leNovo = "xpath://article[@id='post-[[novo:g]]']/p";
+        for (String novo : List.of("Show no sabado.", "Outro texto")) {
+            chrome.pagina("/perfil/22", "<html><body><article id='post-1'><p>Show no sabado.</p></article>"
+                    + "<article id='post-22'><p>" + novo + "</p></article></body></html>");
+            JsonNode r = resultadoDaFoto("/perfil/[[novo:g]]", leNovo);
+            assertEquals(!novo.startsWith("Show"), r.path("abortado").asBoolean(), r.toString());
+            if (r.path("abortado").asBoolean()) assertTrue(r.path("motivo").asText().contains("(texto: 'Outro texto'"), r.toString());
+        }
     }
 
     @Test
