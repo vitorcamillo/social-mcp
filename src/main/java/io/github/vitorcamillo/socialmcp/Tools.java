@@ -514,7 +514,7 @@ public class Tools {
     /** Passos que a sonda executa: so leitura do inicio da receita, nunca acao. */
     static boolean probeExecuta(String kind) {
         return "goto".equals(kind) || "wait".equals(kind) || "verify_text".equals(kind)
-                || "verify_attr".equals(kind) || "capture_ids".equals(kind);
+                || "verify_attr".equals(kind) || "verify_absent".equals(kind) || "capture_ids".equals(kind);
     }
 
     /** Passo de acao com ifPresent (ex.: descartar rascunho que so as vezes existe) nao e o primeiro controle. */

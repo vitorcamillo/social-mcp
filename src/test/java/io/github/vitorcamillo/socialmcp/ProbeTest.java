@@ -17,11 +17,11 @@ class ProbeTest {
 
     @Test
     void probeExecutaSoPassosDeLeituraDoInicio() {
-        for (String kind : List.of("goto", "wait", "verify_text", "verify_attr", "capture_ids")) {
+        for (String kind : List.of("goto", "wait", "verify_text", "verify_attr", "verify_absent", "capture_ids")) {
             assertTrue(Tools.probeExecuta(kind), kind);
         }
         for (String kind : List.of("click", "type", "key", "set_file", "request",
-                "verify_new_id", "verify_absent", "extract")) {
+                "verify_new_id", "extract")) {
             assertFalse(Tools.probeExecuta(kind), kind);
         }
     }
