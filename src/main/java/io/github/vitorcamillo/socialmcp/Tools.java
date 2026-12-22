@@ -1000,7 +1000,8 @@ public class Tools {
         boolean publicoFeito = false;
         boolean envioFeito = false;
         boolean duplicataSuspeita = false;
-        boolean textoDivergente = false;
+        Map<String, String> divergentes = new HashMap<>(); // name do verify_new_id -> texto digitado
+        String itemAberto = ""; // name do item novo cuja pagina esta aberta
         boolean jaNoEstado = false;
         String abortReason = null;
         long inicio = relogio.getAsLong();
@@ -1041,7 +1042,17 @@ public class Tools {
                     if (ehEnvio(actions, passoIdx) && !step.path("pulado").asBoolean(false)) envioFeito = true;
                     if ("verify_new_id".equals(kind)) {
                         if (step.path("outrosNovos").asInt(0) > 0) duplicataSuspeita = true;
-                        if (step.path("textoDivergente").asBoolean(false)) textoDivergente = true;
+                        if (step.path("textoDivergente").asBoolean(false)) {
+                            divergentes.put(a.path("name").asText(""), textoDigitadoDoLote(a, batch, passoIdx));
+                        }
+                    }
+                    if ("goto".equals(kind) || Guard.isPublic(kind)) {
+                        java.util.regex.Matcher m = MARCADOR_ID_NOVO.matcher(a.path("url").asText(""));
+                        itemAberto = "goto".equals(kind) && m.find() ? m.group(1) : "";
+                    } else if ("verify_text".equals(kind) && divergentes.containsKey(itemAberto)
+                            && itemNovoMostra(pool.get(network), a, idsNovosLote.get(itemAberto), divergentes.get(itemAberto))) {
+                        divergentes.remove(itemAberto);
+                        step.put("textoCoberto", true);
                     }
                     String sample = BrowserPool.visibleText(pool.get(network), 4000);
                     ObjectNode cfgTw2 = store.networkCfg(network);
@@ -1121,7 +1132,7 @@ public class Tools {
         summary.put("abortado", abortReason != null);
         if (abortReason != null) summary.put("motivo", abortReason);
         if (jaNoEstado) summary.put("jaNoEstado", true);
-        String conf = conferenciaFinal(actions, abortReason != null, publicoFeito, envioFeito, duplicataSuspeita, textoDivergente);
+        String conf = conferenciaFinal(actions, abortReason != null, publicoFeito, envioFeito, duplicataSuspeita, !divergentes.isEmpty());
         summary.put("conferencia", conf);
         if (publicoFeito && !BatchStore.CONF_FORTE.equals(conf)) {
             summary.put("AVISO", avisoConferencia(conf));
@@ -1551,6 +1562,18 @@ public class Tools {
         }
         throw new IllegalStateException("verify_text falhou: elemento '" + sel + "' " + (exact ? "nao e exatamente '" : "nao contem '") + expect
                 + "' (texto: '" + corta(visto == null ? erro : visto, 120) + "'; " + VERIFY_TENTATIVAS + " tentativas)");
+    }
+
+    /** A pagina aberta e a do item novo (id na url) e o elemento conferido mostra o texto digitado inteiro. */
+    private boolean itemNovoMostra(JavaDriverless d, JsonNode a, String id, String texto) {
+        String sel = a.path("selector").asText("");
+        if (sel.isBlank() || BatchStore.seletorDePaginaInteira(sel)) return false;
+        try {
+            return (d.getCurrentUrl() + " ").matches(".*[^A-Za-z0-9]" + java.util.regex.Pattern.quote(id) + "[^A-Za-z0-9].*")
+                    && NewIds.cobreSegmentos(RealClick.text(el(d, sel)), texto);
+        } catch (Exception e) {
+            return false; // sem leitura nao ha prova: a conferencia segue fraca
+        }
     }
 
     /** verify_text com jaFeito: o alvo ja esta no estado final (ex.: "Seguindo"); nao e defeito da receita. */

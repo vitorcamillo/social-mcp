@@ -126,6 +126,41 @@ class ToolsReceitasConsertoTest {
         return Json.parse(tools.call("social_execute_batch", Json.obj().put("batchId", id)));
     }
 
+    /** A grade de fotos do Facebook nao mostra a legenda: ela so e lida na pagina da foto nova. */
+    private static String conferenciaDaFoto(String destino, String seletor) throws Exception {
+        chrome.pagina("/grade", "<html><body><a data-id='1'></a><button id='b' onclick=\"var a=document.createElement('a');"
+                + "a.setAttribute('data-id','22');document.body.prepend(a)\">Postar</button></body></html>");
+        for (String p : List.of("/foto/22", "/foto/222", "/alheia")) {
+            chrome.pagina(p, "<html><body><p id='inteira'>Show no sabado. Detalhes: https://reservaja.uk/.../sha... Ate la!</p>"
+                    + "<p id='cortada'>Show no sabado. Ver mais</p></body></html>");
+        }
+        var acoes = Json.M.createArrayNode().add(irPara("/grade"));
+        acoes.add(acao("capture_ids").put("name", "g").put("selector", "css:a").put("attr", "data-id").put("stableMs", 1000).put("waitMs", 2000));
+        acoes.add(acao("click").put("selector", "css:#b"));
+        acoes.add(acao("verify_new_id").put("name", "g").put("selector", "css:a").put("attr", "data-id").put("timeoutMs", 3000)
+                .put("textoCompleto", "Show no sabado. Detalhes: https://reservaja.uk/eventos/fever/shakira-881295 Ate la!"));
+        acoes.add(irPara(destino)).add(acao("verify_text").put("selector", seletor).put("expect", "Show no sabado."));
+        return executar(acoes).path("conferencia").asText();
+    }
+
+    @Test
+    @Timeout(120)
+    void legendaInteiraNaPaginaDoItemNovoDesfazADivergencia() throws Exception {
+        assertEquals("fraca", conferenciaDaFoto("/foto/[[novo:g]]", "css:#cortada"), "legenda cortada nao prova");
+        assertEquals("fraca", conferenciaDaFoto("/foto/[[novo:g]]", "css:body"), "pagina inteira nao prova");
+        assertEquals("fraca", conferenciaDaFoto("/alheia", "css:#inteira"), "outra pagina nao prova");
+        assertEquals("fraca", conferenciaDaFoto("/foto/2[[novo:g]]", "css:#inteira"), "id contido em outro nao prova");
+        assertEquals("forte", conferenciaDaFoto("/foto/[[novo:g]]", "css:#inteira"));
+    }
+
+    @Test
+    void semLeituraDaPaginaDoItemNovoNaoHaProva() throws Exception {
+        var m = Tools.class.getDeclaredMethod("itemNovoMostra",
+                io.github.selenium.javaDriverless.JavaDriverless.class, JsonNode.class, String.class, String.class);
+        m.setAccessible(true);
+        assertEquals(false, m.invoke(tools, null, acao("verify_text").put("selector", "css:#x"), "22", "texto"));
+    }
+
     // ---------- 1. Tools.navegar ----------
 
     @Test
