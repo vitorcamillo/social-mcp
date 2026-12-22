@@ -317,6 +317,7 @@ class ToolsChromeLoteTest {
         assertTrue(Files.size(Path.of(tela.path("arquivo").asText("ausente"))) > 0, r.toString());
         assertEquals("https://bsky.app/form", tela.path("url").asText());
         assertTrue(tela.path("blocos").toString().contains("abc"), tela.toString());
+        assertTrue(tela.path("texto").asText().contains("abc"), tela.toString());
         assertTrue(r.path("passos").get(0).path("telaNaFalha").isMissingNode(), "so o passo que falhou");
     }
 

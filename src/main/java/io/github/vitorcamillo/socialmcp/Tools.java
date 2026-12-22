@@ -349,14 +349,26 @@ public class Tools {
     private void registrarTela(String network, ObjectNode step) {
         if (Thread.currentThread().isInterrupted()) return; // ler a tela consumiria o sinal de interrupcao
         ObjectNode tela = step.putObject("telaNaFalha");
+        JavaDriverless d;
         try {
-            JavaDriverless d = pool.get(network);
-            tela.put("url", d.getCurrentUrl());
-            tela.set("blocos", Json.parse(String.valueOf(d.executeScript(TELA_JS))));
-            tela.put("texto", BrowserPool.visibleText(d, 3000));
-            tela.put("arquivo", saveScreenshot(network));
+            d = pool.get(network);
         } catch (Exception e) {
             tela.put("erro", "tela nao registrada: " + e.getMessage());
+            return;
+        }
+        coletar(tela, "url", () -> tela.put("url", d.getCurrentUrl()));
+        coletar(tela, "blocos", () -> tela.set("blocos", Json.parse(String.valueOf(d.executeScript(TELA_JS)))));
+        coletar(tela, "texto", () -> tela.put("texto", BrowserPool.visibleText(d, 3000)));
+        coletar(tela, "arquivo", () -> tela.put("arquivo", saveScreenshot(network)));
+    }
+
+    private static void coletar(ObjectNode tela, String campo, Runnable captura) {
+        if (Thread.currentThread().isInterrupted()) return;
+        try {
+            captura.run();
+        } catch (Exception e) {
+            String erro = campo + ": " + e.getMessage();
+            tela.put("erro", tela.has("erro") ? tela.get("erro").asText() + "; " + erro : erro);
         }
     }
 

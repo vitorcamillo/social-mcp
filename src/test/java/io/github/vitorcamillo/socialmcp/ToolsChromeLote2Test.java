@@ -493,6 +493,11 @@ class ToolsChromeLote2Test {
                 // com a flag ligada o journal pode falhar ao pegar a trava; o que importa e a flag
             }
             assertTrue(Thread.interrupted(), "flag de interrupcao deve sobreviver ao passo");
+            // O lote e salvo antes do journal, mesmo quando a trava falha.
+            JsonNode lote = Json.parse(Files.readString(store.batchesDir().resolve(id + ".executed.json")));
+            JsonNode passo = lote.path("result").path("passos").get(0);
+            assertNotNull(passo, lote.toString());
+            assertFalse(passo.has("telaNaFalha"), passo.toString());
         } finally {
             Thread.interrupted(); // nao vazar a interrupcao para os proximos testes
             Tools.pausa = original;
