@@ -13,6 +13,14 @@ import static org.junit.jupiter.api.Assertions.*;
 /** goto com marcador [[novo:NOME]]: resolucao na execucao e validacao do lote. */
 class GotoIdNovoTest {
 
+    @Test
+    void todosOsMarcadoresDoSeletorDevemCorresponderAoItemAberto() {
+        assertTrue(Tools.seletorCompativelComItem("css:#inteira", "a"));
+        assertTrue(Tools.seletorCompativelComItem("css:#post-[[novo:a]]", "a"));
+        assertFalse(Tools.seletorCompativelComItem("css:#post-[[novo:b]]", "a"));
+        assertFalse(Tools.seletorCompativelComItem("css:#post-[[novo:a]], #post-[[novo:b]]", "a"));
+    }
+
     @TempDir
     Path tmp;
 

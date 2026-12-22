@@ -171,6 +171,27 @@ class ToolsReceitasConsertoTest {
     }
 
     @Test
+    @Timeout(120)
+    void textoDeOutroIdProvadoNaoCobreItemAberto() throws Exception {
+        chrome.pagina("/dupla", "<html><body><a data-a='1' data-b='2'></a><button id='b' onclick=\""
+                + "var a=document.createElement('a');a.dataset.a='22';a.dataset.b='33';document.body.prepend(a)\">Postar</button></body></html>");
+        chrome.pagina("/dupla/22", "<html><body><p id='post-22'>Outro texto</p><p id='post-33'>Show no sabado.</p></body></html>");
+        var acoes = Json.M.createArrayNode().add(irPara("/dupla"));
+        for (String nome : List.of("a", "b")) {
+            acoes.add(acao("capture_ids").put("name", nome).put("selector", "css:a").put("attr", "data-" + nome)
+                    .put("stableMs", 1000).put("waitMs", 2000));
+        }
+        acoes.add(acao("click").put("selector", "css:#b"));
+        acoes.add(acao("verify_new_id").put("name", "a").put("selector", "css:a").put("attr", "data-a")
+                .put("textoCompleto", "Show no sabado."));
+        acoes.add(acao("verify_new_id").put("name", "b").put("selector", "css:a").put("attr", "data-b"));
+        acoes.add(irPara("/dupla/[[novo:a]]")).add(acao("verify_text").put("selector", "css:#post-[[novo:b]]").put("expect", "Show no sabado."));
+        JsonNode r = executar(acoes);
+        assertFalse(r.path("abortado").asBoolean(), r.toString());
+        assertEquals("fraca", r.path("conferencia").asText(), r.toString());
+    }
+
+    @Test
     void semLeituraDaPaginaDoItemNovoNaoHaProva() throws Exception {
         var m = Tools.class.getDeclaredMethod("itemNovoMostra",
                 io.github.selenium.javaDriverless.JavaDriverless.class, JsonNode.class, String.class, String.class);

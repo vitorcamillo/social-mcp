@@ -1082,6 +1082,7 @@ public class Tools {
                         java.util.regex.Matcher m = MARCADOR_ID_NOVO.matcher(a.path("url").asText(""));
                         itemAberto = "goto".equals(kind) && m.find() ? m.group(1) : "";
                     } else if ("verify_text".equals(kind) && divergentes.containsKey(itemAberto)
+                            && seletorCompativelComItem(a.path("selector").asText(""), itemAberto)
                             && itemNovoMostra(pool.get(network), a, idsNovosLote.get(itemAberto), divergentes.get(itemAberto))) {
                         divergentes.remove(itemAberto);
                         step.put("textoCoberto", true);
@@ -1595,6 +1596,14 @@ public class Tools {
         }
         throw new IllegalStateException("verify_text falhou: elemento '" + sel + "' " + (exact ? "nao e exatamente '" : "nao contem '") + expect
                 + "' (texto: '" + corta(visto == null ? erro : visto, 120) + "'; " + VERIFY_TENTATIVAS + " tentativas)");
+    }
+
+    static boolean seletorCompativelComItem(String seletor, String itemAberto) {
+        var marcador = MARCADOR_ID_NOVO.matcher(seletor);
+        while (marcador.find()) {
+            if (!itemAberto.equals(marcador.group(1))) return false;
+        }
+        return true;
     }
 
     /** A pagina aberta e a do item novo (id na url) e o elemento conferido mostra o texto digitado inteiro. */
