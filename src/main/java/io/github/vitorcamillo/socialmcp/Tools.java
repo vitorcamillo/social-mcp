@@ -540,6 +540,7 @@ public class Tools {
         boolean trip = false;
         String padraoTrip = null;
         String falhaPreparo = null;
+        String jaNoEstado = null;
         try {
             Recipes.Plan plan = null;
             try {
@@ -597,7 +598,13 @@ public class Tools {
                     } catch (Exception e) {
                         step.put("ok", false);
                         step.put("erro", String.valueOf(e.getMessage()));
-                        erro = "passo " + n + " falhou: " + e.getMessage();
+                        // pre-condicao ja cumprida (ex.: ja segue): receita viva, alvo e que nao serve
+                        if (e instanceof JaNoEstado) {
+                            step.put("jaNoEstado", true);
+                            jaNoEstado = String.valueOf(e.getMessage());
+                        } else {
+                            erro = "passo " + n + " falhou: " + e.getMessage();
+                        }
                     }
                     String sample = BrowserPool.visibleText(pool.get(network), 4000);
                     ObjectNode cfgTw = store.networkCfg(network);
@@ -619,7 +626,7 @@ public class Tools {
                         step.put("tripwire", true);
                         break;
                     }
-                    if (erro != null) break;
+                    if (erro != null || jaNoEstado != null) break;
                     n++;
                 }
                 boolean controleOk =
@@ -628,6 +635,8 @@ public class Tools {
                     motivo = "tripwire: " + padraoTrip;
                 } else if (erro != null) {
                     motivo = erro;
+                } else if (jaNoEstado != null) {
+                    motivo = "receita viva ate a pre-condicao; alvo ja no estado: " + jaNoEstado;
                 } else if (!controleOk) {
                     motivo = "controle ausente: " + primeiroSelector;
                 } else {
@@ -647,6 +656,7 @@ public class Tools {
             if (primeiroControle != null) out.set("primeiroControle", primeiroControle);
             else out.putNull("primeiroControle");
             out.put("tripwire", trip);
+            out.put("jaNoEstado", jaNoEstado != null);
             return Json.writePretty(out);
         } finally {
             // capture_ids da sonda nao pode vazar captura nem listener CDP para o proximo lote
@@ -991,6 +1001,7 @@ public class Tools {
         boolean envioFeito = false;
         boolean duplicataSuspeita = false;
         boolean textoDivergente = false;
+        boolean jaNoEstado = false;
         String abortReason = null;
         long inicio = relogio.getAsLong();
         prazoFimMs = inicio + PRAZO_LOTE_MS;
@@ -1080,7 +1091,13 @@ public class Tools {
                         }
                     }
                     results.add(step);
-                    abortReason = "passo " + (done + 1) + " falhou: " + e.getMessage();
+                    if (e instanceof JaNoEstado && !publicoFeito) {
+                        jaNoEstado = true;
+                        step.put("jaNoEstado", true);
+                        abortReason = "ja no estado (nada a fazer) no passo " + (done + 1) + ": " + e.getMessage();
+                    } else {
+                        abortReason = "passo " + (done + 1) + " falhou: " + e.getMessage();
+                    }
                     break;
                 }
                 results.add(step);
@@ -1103,6 +1120,7 @@ public class Tools {
         summary.put("passosTotais", actions.size());
         summary.put("abortado", abortReason != null);
         if (abortReason != null) summary.put("motivo", abortReason);
+        if (jaNoEstado) summary.put("jaNoEstado", true);
         String conf = conferenciaFinal(actions, abortReason != null, publicoFeito, envioFeito, duplicataSuspeita, textoDivergente);
         summary.put("conferencia", conf);
         if (publicoFeito && !BatchStore.CONF_FORTE.equals(conf)) {
@@ -1350,7 +1368,7 @@ public class Tools {
             case "goto" -> {
                 String url = resolverIdNovo(a.path("url").asText(), idsNovosLote);
                 BatchStore.validarNavegacao(store, network, url);
-                d.get(url);
+                if (navegar(() -> d.get(url), pausa) > 1) out.put("tentativasGoto", 2);
                 d.sleep(1.2);
                 conferirDestino(d, network);
                 return "navegou para " + safe(() -> d.getCurrentUrl());
@@ -1520,12 +1538,24 @@ public class Tools {
             }
             if (tentativa < VERIFY_TENTATIVAS) pausa.dormir(1_000);
         }
+        String jaFeito = a.path("jaFeito").asText("");
+        if (!sel.isBlank() && !jaFeito.isBlank() && textoConfere(visto, jaFeito, false)) {
+            throw new JaNoEstado("elemento '" + sel + "' ja mostra '" + jaFeito + "' (texto: '" + corta(visto, 120)
+                    + "'): o alvo ja esta no estado que a acao produziria; nada foi clicado");
+        }
         if (sel.isBlank()) {
             throw new IllegalStateException("verify_text falhou: '" + expect + "' nao encontrado na pagina ("
                     + VERIFY_TENTATIVAS + " tentativas)");
         }
         throw new IllegalStateException("verify_text falhou: elemento '" + sel + "' " + (exact ? "nao e exatamente '" : "nao contem '") + expect
                 + "' (texto: '" + corta(visto, 120) + "'; " + VERIFY_TENTATIVAS + " tentativas)");
+    }
+
+    /** verify_text com jaFeito: o alvo ja esta no estado final (ex.: "Seguindo"); nao e defeito da receita. */
+    static final class JaNoEstado extends IllegalStateException {
+        JaNoEstado(String msg) {
+            super(msg);
+        }
     }
 
     /** exact: texto do elemento igual a expect (so espacos normalizados); senao basta conter. */
@@ -2086,9 +2116,38 @@ public class Tools {
         return false;
     }
 
-    private ArrayNode extract(JavaDriverless d, JsonNode a) {
+    private String textoDoElemento(JavaDriverless d, String sel) {
+        try {
+            return String.valueOf(RealClick.text(el(d, sel)));
+        } catch (Exception e) {
+            throw new IllegalStateException("extract: elemento '" + sel + "' ausente: " + e.getMessage(), e);
+        }
+    }
+
+    private ArrayNode extract(JavaDriverless d, JsonNode a) throws InterruptedException {
         String match = a.path("match").asText("");
         ArrayNode lista = Json.M.createArrayNode();
+        String sel = a.path("selector").asText("");
+        if (!sel.isBlank()) {
+            // texto so do elemento (ex.: lista do inbox): ausente = passo falha; presente e sem texto so
+            // vira o marcador vazio com a vazioProva na tela (container sem texto pode estar carregando)
+            String txt = textoDoElemento(d, sel);
+            if (a.has("vazio") && txt.isBlank()) {
+                String prova = a.path("vazioProva").asText("");
+                boolean provado = presente(d, prova);
+                txt = textoDoElemento(d, sel); // a lista pode ter chegado durante a espera da prova
+                if (txt.isBlank()) {
+                    if (!provado) throw new IllegalStateException("extract: '" + sel
+                            + "' sem texto e sem a prova de lista vazia '" + prova + "' (ainda carregando?)");
+                    return lista.add(a.path("vazio").asText());
+                }
+            }
+            for (String linha : txt.split("\\R")) {
+                String l = linha.trim();
+                if (!l.isEmpty() && (match.isEmpty() || l.contains(match))) lista.add(l);
+            }
+            return lista;
+        }
         if ("links".equals(a.path("what").asText())) {
             Object o = d.executeScript(ShadowDom.linksScript(match));
             JsonNode arr = Json.parse(o == null ? "[]" : String.valueOf(o));
@@ -2101,6 +2160,25 @@ public class Tools {
             }
         }
         return lista;
+    }
+
+    static final long GOTO_RETRY_MS = 2_000;
+
+    /**
+     * goto: "Erro ao navegar" (rede/proxy oscilou, carga estourou o prazo) ganha 1 nova tentativa
+     * depois de GOTO_RETRY_MS; navegar e GET, repetir nao publica nada. Outro erro sobe direto.
+     * Devolve quantas tentativas usou.
+     */
+    static int navegar(Runnable get, TypeText.Pausa p) throws InterruptedException {
+        try {
+            get.run();
+            return 1;
+        } catch (RuntimeException e) {
+            if (!String.valueOf(e.getMessage()).startsWith("Erro ao navegar")) throw e;
+            p.dormir(GOTO_RETRY_MS);
+            get.run();
+            return 2;
+        }
     }
 
     private static String jsStr(String s) {
@@ -2355,6 +2433,9 @@ public class Tools {
                           "auth": { "type": "object", "description": "request: {header, prefix?, from: cookie|localStorage|sessionStorage|element-json, key (cookie/storage) ou selector (element-json), path? (pontos no JSON; obrigatorio em element-json), bodyField? (token sem prefixo no corpo JSON/form; header ou bodyField obrigatorio)}: token lido na pagina, nunca gravado; ausente = passo falha antes do fetch" },
                           "what": { "type": "string", "enum": ["links", "text", "controls"], "description": "extract: o que extrair da pagina; controls = lista de controles como o social_inspect (maxControls opcional), para mapear tela que so aparece depois de um clique do lote (modal)" },
                           "match": { "type": "string", "description": "extract: substring filtro (href ou linha de texto)" },
+                          "vazio": { "type": "string", "description": "extract what=text com selector: marcador devolvido quando o elemento existe, nao tem texto e vazioProva esta na tela; elemento ausente ou sem a prova faz o passo falhar" },
+                          "vazioProva": { "type": "string", "description": "obrigatorio com vazio: seletor de algo que so aparece com a lista carregada e vazia (ex.: a ilustracao)" },
+                          "jaFeito": { "type": "string", "description": "verify_text com selector: texto do estado final (ex.: Seguindo). Se o elemento mostra isso em vez de expect, o lote para sem clicar com jaNoEstado=true (alvo ja feito, nao e defeito da receita)" },
                           "description": { "type": "string", "description": "o que este passo faz, em portugues" }
                         }
                       }

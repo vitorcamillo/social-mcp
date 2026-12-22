@@ -173,6 +173,9 @@ public class BatchStore {
             throw new IllegalArgumentException("acao " + idx + ": ifPresent so vale em click");
         }
         if (a.has("allowExisting")) validateAllowExisting(a, idx);
+        if (a.has("jaFeito") && !"verify_text".equals(kind)) {
+            throw new IllegalArgumentException("acao " + idx + ": jaFeito so vale em verify_text");
+        }
         if (a.has("exact") && !"verify_text".equals(kind)) {
             throw new IllegalArgumentException("acao " + idx + ": exact so vale em verify_text");
         }
@@ -690,6 +693,15 @@ public class BatchStore {
                 throw new IllegalArgumentException("acao " + idx + ": verify_text exact exige selector (texto do elemento, nao da pagina)");
             }
         }
+        if (a.has("jaFeito")) {
+            String ja = a.get("jaFeito").isTextual() ? a.get("jaFeito").asText() : "";
+            if (ja.isBlank() || a.path("selector").asText("").isBlank()) {
+                throw new IllegalArgumentException("acao " + idx + ": verify_text jaFeito exige texto e selector (estado final do mesmo elemento, ex.: Seguindo)");
+            }
+            if (CampoTexto.normaliza(ja).contains(CampoTexto.normaliza(a.path("expect").asText("")))) {
+                throw new IllegalArgumentException("acao " + idx + ": verify_text jaFeito nao pode conter expect");
+            }
+        }
     }
 
     /** type: allowExisting opcional, regex valida de ate 200 chars; so vale em type. */
@@ -1190,6 +1202,14 @@ public class BatchStore {
         }
         JsonNode m = a.get("match");
         if (m != null && !m.isNull() && !m.isTextual()) throw new IllegalArgumentException("acao " + idx + ": extract match deve ser string");
+        boolean comSel = !a.path("selector").asText("").isBlank();
+        if (comSel && !what.equals("text")) throw new IllegalArgumentException("acao " + idx + ": extract selector so vale com what=text");
+        if (a.has("vazio") && (!comSel || !a.get("vazio").isTextual() || a.get("vazio").asText().isBlank())) {
+            throw new IllegalArgumentException("acao " + idx + ": extract vazio exige selector e texto (marcador de lista vazia)");
+        }
+        if (a.has("vazio") == a.path("vazioProva").asText("").isBlank()) {
+            throw new IllegalArgumentException("acao " + idx + ": extract vazio e vazioProva (seletor que prova a lista vazia) andam juntos");
+        }
     }
 
     /** SHA-256 (hex minusculo) do conteudo de um arquivo, lido em fluxo. */

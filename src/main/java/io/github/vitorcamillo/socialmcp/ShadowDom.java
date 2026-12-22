@@ -21,10 +21,15 @@ public final class ShadowDom {
     static final String LIB = "function rjRoots(r,acc){acc.push(r);var es=r.querySelectorAll('*');"
             + "for(var i=0;i<es.length;i++){if(es[i].shadowRoot){rjRoots(es[i].shadowRoot,acc);}}return acc;}"
             + "var RJ_SKIP={STYLE:1,SCRIPT:1,TEMPLATE:1,LINK:1,NOSCRIPT:1};"
+            // link quebrado em spans (Mastodon: <span class=invisible>https://</span><span class=ellipsis>...):
+            // o innerText sai em varias linhas; na saida (sem tocar o DOM) vira a URL inteira do textContent
+            + "function rjLinkJoin(r,s){if(!s||!r.querySelectorAll){return s;}var as=r.querySelectorAll('a[href]');"
+            + "for(var i=0;i<as.length&&i<300;i++){var it=String(as[i].innerText||'');if(it.indexOf('\\n')<0){continue;}"
+            + "var tc=String(as[i].textContent||'').replace(/\\s+/g,'');if(/^https?:\\/\\/\\S+$/.test(tc)){s=s.split(it).join(tc);}}return s;}"
             + "function rjText(doc){var out=[];rjRoots(doc,[]).forEach(function(r){"
-            + "if(r===doc){out.push(doc.body?(doc.body.innerText||''):'');}"
+            + "if(r===doc){out.push(rjLinkJoin(doc,doc.body?(doc.body.innerText||''):''));}"
             + "else{var cs=r.children||[];for(var i=0;i<cs.length;i++){"
-            + "if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]){out.push(cs[i].innerText||'');}}}});"
+            + "if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]){out.push(rjLinkJoin(r,cs[i].innerText||''));}}}});"
             + "return out.filter(function(s){return s;}).join('\\n');}"
             + "function rjLinks(doc,match){var seen=Object.create(null);var out=[];rjRoots(doc,[]).forEach(function(r){"
             + "var as=r.querySelectorAll('a[href]');for(var i=0;i<as.length;i++){var h=as[i].href;"
