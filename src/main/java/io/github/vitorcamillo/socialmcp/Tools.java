@@ -345,6 +345,26 @@ public class Tools {
         return f;
     }
 
+    /** Print, url, dialogos/editores e texto da tela no instante da falha; nunca troca o erro original. */
+    private void registrarTela(String network, ObjectNode step) {
+        if (Thread.currentThread().isInterrupted()) return; // ler a tela consumiria o sinal de interrupcao
+        ObjectNode tela = step.putObject("telaNaFalha");
+        try {
+            JavaDriverless d = pool.get(network);
+            tela.put("url", d.getCurrentUrl());
+            tela.set("blocos", Json.parse(String.valueOf(d.executeScript(TELA_JS))));
+            tela.put("texto", BrowserPool.visibleText(d, 3000));
+            tela.put("arquivo", saveScreenshot(network));
+        } catch (Exception e) {
+            tela.put("erro", "tela nao registrada: " + e.getMessage());
+        }
+    }
+
+    private static final String TELA_JS = "JSON.stringify([...document.querySelectorAll("
+            + "'[role=dialog],[aria-modal=true],[contenteditable=true],form')].slice(0,12).map(e=>({tag:e.tagName,"
+            + "role:e.getAttribute('role'),rotulo:e.getAttribute('aria-label'),visivel:e.getClientRects().length>0,"
+            + "texto:(e.innerText||'').slice(0,1200)})))";
+
     // ---------- lotes ----------
 
     private String draftBatch(JsonNode args) throws Exception {
@@ -1101,6 +1121,7 @@ public class Tools {
                             step.put("tripwire", true);
                         }
                     }
+                    registrarTela(network, step);
                     results.add(step);
                     if (e instanceof JaNoEstado && !publicoFeito) {
                         jaNoEstado = true;

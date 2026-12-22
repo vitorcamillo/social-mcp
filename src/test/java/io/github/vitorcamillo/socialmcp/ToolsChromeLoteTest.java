@@ -312,6 +312,12 @@ class ToolsChromeLoteTest {
         assertFalse(passo.path("ok").asBoolean(true), r.toString());
         assertTrue(passo.path("erro").asText("").contains("campo ja tinha texto"),
                 passo.path("erro").asText());
+        // a falha guarda o que estava na tela: sem isso a causa do aborto fica no palpite
+        JsonNode tela = passo.path("telaNaFalha");
+        assertTrue(Files.size(Path.of(tela.path("arquivo").asText("ausente"))) > 0, r.toString());
+        assertEquals("https://bsky.app/form", tela.path("url").asText());
+        assertTrue(tela.path("blocos").toString().contains("abc"), tela.toString());
+        assertTrue(r.path("passos").get(0).path("telaNaFalha").isMissingNode(), "so o passo que falhou");
     }
 
     @Test
