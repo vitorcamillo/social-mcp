@@ -34,9 +34,14 @@ class RequestScriptTest {
 
     /** Roda o script e devolve {calls:[{u,o}], res:{s,b}}. */
     private JsonNode rodar(String passo) throws Exception {
+        return rodar(passo, "'{\"ok\":true}'");
+    }
+
+    /** corpoJs = expressao JS com o corpo que o fetch falso devolve. */
+    private JsonNode rodar(String passo, String corpoJs) throws Exception {
         String js = Tools.requestScript("K", Json.parse(passo));
         Path f = tmp.resolve("t.js");
-        Files.writeString(f, PAGINA + "var ret=" + js + ";\n"
+        Files.writeString(f, PAGINA.replace("'{\"ok\":true}'", corpoJs) + "var ret=" + js + ";\n"
                 + "setTimeout(function(){console.log(JSON.stringify({ret:ret,calls:calls,res:JSON.parse(window.K||'null')}));},50);\n",
                 StandardCharsets.UTF_8);
         Process pr;
@@ -166,6 +171,31 @@ class RequestScriptTest {
                 {"network":"pinterest","kind":"request","method":"POST","url":"https://br.pinterest.com/x","credentials":"x'+alert(1)+'"}
                 """));
         assertFalse(js.contains("alert"));
+    }
+
+    /** TikTok real 22/12: resposta grande, com "status_code":0 depois do corte de 2000 caracteres. */
+    @Test
+    void expectBodyEProcuradoNaRespostaInteiraENaoSoNoTrechoGuardado() throws Exception {
+        String passo = """
+                {"network":"tiktok","kind":"request","method":"GET","url":"https://www.tiktok.com/api/x","expectBody":"\\"fim\\":0"}
+                """;
+        JsonNode r = rodar(passo, "'a'.repeat(5000)+'\"fim\":0'");
+        assertEquals(2000, r.path("res").path("b").asText().length());
+        assertTrue(r.path("res").path("e").asBoolean(false));
+        assertFalse(rodar(passo, "'a'.repeat(5000)+'\"fim\":9'").path("res").path("e").asBoolean(true));
+    }
+
+    @Test
+    void resultadoDaPaginaValeMaisQueOTrechoCortado() throws Exception {
+        JsonNode passo = Json.parse("""
+                {"network":"tiktok","kind":"request","method":"GET","url":"https://www.tiktok.com/api/x","expectBody":"fim"}
+                """);
+        String achou = Json.write(Json.obj().put("s", 200).put("b", "cortado").put("e", true));
+        assertEquals("GET https://www.tiktok.com/api/x -> 200",
+                Tools.runRequest(js -> js.startsWith("(window[") ? achou : "ok", passo, Json.obj()));
+        String naoAchou = Json.write(Json.obj().put("s", 200).put("b", "fim").put("e", false));
+        assertThrows(IllegalStateException.class,
+                () -> Tools.runRequest(js -> js.startsWith("(window[") ? naoAchou : "ok", passo, Json.obj()));
     }
 
     private static final JsonNode POST = Json.parse("""

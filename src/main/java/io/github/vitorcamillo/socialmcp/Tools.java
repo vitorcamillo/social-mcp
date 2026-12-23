@@ -2013,7 +2013,9 @@ public class Tools {
             throw new IllegalStateException("request respondeu status " + status + " fora de expectStatus " + a.path("expectStatus"));
         }
         String expectBody = a.path("expectBody").asText("");
-        if (!expectBody.isEmpty() && !snippet.contains(expectBody)) {
+        // e = conferido na pagina com a resposta INTEIRA; o snippet so tem os 2000 primeiros caracteres
+        boolean achou = r.path("e").isBoolean() ? r.path("e").asBoolean() : snippet.contains(expectBody);
+        if (!expectBody.isEmpty() && !achou) {
             throw new IllegalStateException("request: expectBody '" + expectBody + "' ausente na resposta");
         }
         return method + " " + a.path("url").asText() + " -> " + status;
@@ -2033,7 +2035,8 @@ public class Tools {
         String cred = a.path("credentials").asText("include");
         if (!BatchStore.CREDENTIALS.contains(cred)) cred = "include";
         return "(function(){var k=" + jsStr(key) + ";window[k]=null;"
-                + "var fim=function(s,b){window[k]=JSON.stringify({s:s,b:String(b).substring(0,2000)});};"
+                + "var eb=" + jsStr(a.path("expectBody").asText("")) + ";"
+                + "var fim=function(s,b){b=String(b);window[k]=JSON.stringify({s:s,b:b.substring(0,2000),e:b.indexOf(eb)>=0});};"
                 + "var h=" + Json.write(headers) + ";var bf=[];var c=" + (csrf == null ? "null" : Json.write(csrf)) + ";"
                 + "if(c){var v=null;document.cookie.split(';').forEach(function(x){x=x.trim();"
                 + "if(x.indexOf(c.cookie+'=')===0){v=x.substring(c.cookie.length+1);}});"
