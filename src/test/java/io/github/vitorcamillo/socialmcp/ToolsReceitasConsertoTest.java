@@ -149,6 +149,28 @@ class ToolsReceitasConsertoTest {
 
     @Test
     @Timeout(120)
+    void linkPartidoEmSpansConfereNoTextoDoElemento() throws Exception {
+        String link = "<a href='https://reservaja.uk/alerta-de-preco?utm_source=mastodon&utm_medium=social'>"
+                + "<span class='invisible'>https://</span><span class='ellipsis'>reservaja.uk/alerta-de-preco</span>"
+                + "<span class='invisible'>?utm_source=mastodon&amp;utm_medium=social</span></a>";
+        chrome.pagina("/toot-link", "<html><head><style>.invisible{font-size:0;line-height:0;display:inline-block;width:0;"
+                + "height:0;position:absolute}</style></head><body><article id='t'><p>O vigia envia o Pix. " + link
+                + "</p></article><div id='h'></div><script>document.getElementById('h').attachShadow({mode:'open'}).innerHTML="
+                + "document.querySelector('style').outerHTML+document.getElementById('t').innerHTML</script></body></html>");
+        String texto = "O vigia envia o Pix. https://reservaja.uk/alerta-de-preco?utm_source=mastodon&utm_medium=social";
+        for (String seletor : List.of("css:#t", "css:#h")) {
+            var acoes = Json.M.createArrayNode().add(irPara("/toot-link"));
+            acoes.add(acao("verify_text").put("selector", seletor).put("expect", texto));
+            JsonNode certo = executar(acoes);
+            assertEquals(false, certo.path("abortado").asBoolean(), seletor + ": " + certo);
+            acoes = Json.M.createArrayNode().add(irPara("/toot-link"));
+            acoes.add(acao("verify_text").put("selector", seletor).put("expect", texto + "&outro=1"));
+            assertEquals(true, executar(acoes).path("abortado").asBoolean(), "link diferente tem que falhar");
+        }
+    }
+
+    @Test
+    @Timeout(120)
     void legendaInteiraNaPaginaDoItemNovoDesfazADivergencia() throws Exception {
         assertEquals("fraca", conferenciaDaFoto("/foto/[[novo:g]]", "css:#cortada"), "legenda cortada nao prova");
         assertEquals("fraca", conferenciaDaFoto("/foto/[[novo:g]]", "css:body"), "pagina inteira nao prova");

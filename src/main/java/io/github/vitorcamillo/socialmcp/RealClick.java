@@ -170,10 +170,11 @@ final class RealClick {
             + "function rjElText(el){if(rjSens(el)){throw new Error('campo sensivel');}if(!rjVis(el)){return '';}"
             // textarea/input: o texto digitado mora em value, nao no innerText (compositor do X, 10/12/2026)
             + "var tg=String(el.tagName||'').toUpperCase();if(tg==='TEXTAREA'||tg==='INPUT'){return String(el.value||'');}"
-            + "var out=[el.innerText||''];var rs=rjRoots(el,[]).slice(1);"
+            // link partido em spans (Mastodon) vira a URL inteira, igual ao texto da pagina
+            + "var out=[rjLinkJoin(el)];var rs=rjRoots(el,[]).slice(1);"
             + "if(el.shadowRoot){rjRoots(el.shadowRoot,rs);}rs.forEach(function(r){var cs=r.children||[];"
             + "for(var i=0;i<cs.length;i++){if(!RJ_SKIP[String(cs[i].tagName||'').toUpperCase()]&&rjVis(cs[i])){"
-            + "out.push(cs[i].innerText||'');}}});"
+            + "out.push(rjLinkJoin(cs[i]));}}});"
             + "return out.filter(function(s){return s;}).join('\\n');}";
 
     /** this = elemento: JSON (string) do rjScrollInfo. */
