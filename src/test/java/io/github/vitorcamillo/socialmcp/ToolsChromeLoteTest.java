@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -585,12 +586,16 @@ class ToolsChromeLoteTest {
                  {"network":"bluesky","kind":"wait","ms":1,"description":"dois"},
                  {"network":"bluesky","kind":"wait","ms":1,"description":"tres"}]
                 """, false);
-        JsonNode r = executar(id);
-        assertFalse(r.path("abortado").asBoolean(true), r.toString());
-        long duracao = r.path("duracaoMs").asLong(-1);
-        // atual: 2 intervalos (600 ms); removido/negado: 0 ou 1 intervalo; <=: 3 intervalos
-        assertTrue(duracao >= 500, "sleepJitter entre os 3 passos ausente: " + r);
-        assertTrue(duracao <= 850, "sleepJitter tambem apos o ultimo passo: " + r);
+        List<Long> pausas = new ArrayList<>();
+        TypeText.Pausa anterior = Tools.pausa;
+        try {
+            Tools.pausa = pausas::add;
+            JsonNode r = executar(id);
+            assertFalse(r.path("abortado").asBoolean(true), r.toString());
+            assertEquals(List.of(1L, 300L, 1L, 300L, 1L), pausas);
+        } finally {
+            Tools.pausa = anterior;
+        }
     }
 
     // ---------- executeLocked: erro interno e numeracao ----------
