@@ -55,6 +55,11 @@ fi
 
 if [ "${1:-}" = "--cli" ]; then
   shift
+  # STOP geral e decisao do dono: quem automatiza agentes exporta SOCIAL_MCP_AGENTE=1
+  if [ "${SOCIAL_MCP_AGENTE:-}" = "1" ] && [ "${1:-}" = "stop" ]; then
+    echo "social-mcp: o STOP geral so pode ser ligado ou desligado pelo dono; registre o problema e, se preciso, pause so a rede afetada" >&2
+    exit 2
+  fi
   # resolve --fatos <arquivo> relativo ANTES de interpretar a CLI: o cd acima faria o
   # gate procurar a ficha em SOCIAL_MCP_HOME (e talvez usar uma homonima de lá)
   args=()
