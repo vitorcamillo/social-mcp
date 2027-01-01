@@ -488,6 +488,37 @@ class PublishTraceTest {
         mismatchTrace.close();
     }
 
+    /** Ids provados para um post do Bluesky com este texto e este link nos facets. */
+    private static Set<String> idsBsky(String aprovado, String enviado, String uri) throws Exception {
+        FakeCdp cdp = new FakeCdp();
+        cdp.response = Json.obj().put("body", "{\"results\":[{\"$type\":\"com.atproto.repo.applyWrites#createResult\",\"uri\":\"at://did:plc:abc/app.bsky.feed.post/3n62ifgczfs2f\"}]}")
+                .put("base64Encoded", false);
+        ObjectNode post = Json.obj().put("text", enviado);
+        post.putArray("facets").addObject().putArray("features").addObject().put("uri", uri);
+        ObjectNode corpo = Json.obj();
+        corpo.putArray("writes").addObject().put("$type", "com.atproto.repo.applyWrites#create")
+                .put("collection", "app.bsky.feed.post").set("value", post);
+        try (PublishTrace trace = PublishTrace.start(cdp, "bluesky", aprovado)) {
+            cdp.publicationRequest("curto", "https://auriporia.us-west.host.bsky.network/xrpc/com.atproto.repo.applyWrites", "POST", Json.write(corpo));
+            cdp.response("curto", 200);
+            long fim = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(500);
+            while (trace.ids().isEmpty() && System.nanoTime() < fim) Thread.sleep(10);
+            return trace.ids();
+        }
+    }
+
+    /** Lote b1798812134004-7710bb96: post no ar e conferencia abortada pelo link encurtado. */
+    @Test
+    void blueskyProvaPostComLinkEncurtadoSoComOEnderecoCerto() throws Exception {
+        String url = "https://reservaja.uk/eventos/fiel/corinthians-x-novorizontino-2027-01-09";
+        String aprovado = "Voltar à Arena.\n" + url;
+        String curto = "Voltar à Arena.\nreservaja.uk/eventos/fiel...";
+        assertEquals(Set.of("3n62ifgczfs2f"), idsBsky(aprovado, curto, url));
+        assertEquals(Set.of(), idsBsky(aprovado, curto, url + "-outro"));
+        assertEquals(Set.of(), idsBsky(aprovado, "Outro texto.\nreservaja.uk/eventos/fiel...", url));
+        assertEquals(Set.of(), idsBsky("Voltar à Arena.", "Voltar à", url));
+    }
+
     @Test
     void applyWritesRespeitaLimiteDeDuzentosItens() throws Exception {
         String endpoint = "https://auriporia.us-west.host.bsky.network/xrpc/com.atproto.repo.applyWrites";

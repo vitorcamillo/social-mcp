@@ -412,8 +412,7 @@ public final class PublishTrace implements AutoCloseable {
         if (request == null || !request.isObject()) return Set.of();
         if ("/xrpc/com.atproto.repo.createRecord".equals(state.path)) {
             if (!"app.bsky.feed.post".equals(request.path("collection").asText())
-                    || !request.path("record").path("text").isTextual()
-                    || !request.path("record").path("text").asText().contains(approvedText)) return Set.of();
+                    || !bskyPostAprovado(request.path("record"))) return Set.of();
             return bskyPostId(response.path("uri"));
         }
         if (!"/xrpc/com.atproto.repo.applyWrites".equals(state.path)) return Set.of();
@@ -430,12 +429,42 @@ public final class PublishTrace implements AutoCloseable {
             JsonNode result = results.get(k);
             if (!"com.atproto.repo.applyWrites#create".equals(write.path("$type").asText())
                     || !"app.bsky.feed.post".equals(write.path("collection").asText())
-                    || !write.path("value").path("text").isTextual()
-                    || !write.path("value").path("text").asText().contains(approvedText)
+                    || !bskyPostAprovado(write.path("value"))
                     || !"com.atproto.repo.applyWrites#createResult".equals(result.path("$type").asText())) continue;
             ids.addAll(bskyPostId(result.get("uri")));
         }
         return ids;
+    }
+
+    /**
+     * O Bluesky encurta o link no texto antes de enviar ("reservaja.uk/eventos/fiel...") e manda o
+     * endereco inteiro em facets: vale o texto fora dos links, em ordem, com cada link aprovado la.
+     */
+    private boolean bskyPostAprovado(JsonNode post) {
+        if (!post.path("text").isTextual()) return false;
+        String texto = post.path("text").asText();
+        if (texto.contains(approvedText)) return true;
+        List<String> enviados = post.path("facets").findValuesAsText("uri");
+        var link = NewIds.PADRAO_URL.matcher(approvedText);
+        boolean temLink = false;
+        while (link.find()) {
+            temLink = true;
+            String url = link.group().replaceAll("[.,;:!?)]+$", "");
+            String inteiro = url.matches("(?i)https?://.*") ? url : "https://" + url;
+            if (!enviados.contains(inteiro)) return false;
+        }
+        return temLink && NewIds.cobreSegmentos(texto, approvedText);
+    }
+
+    private boolean bskyCorpoAprovado(String body) {
+        try {
+            JsonNode raiz = Json.M.readTree(body);
+            if (bskyPostAprovado(raiz.path("record"))) return true;
+            for (JsonNode w : raiz.path("writes")) if (bskyPostAprovado(w.path("value"))) return true;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return false;
+        }
+        return false;
     }
 
     private static Set<String> bskyPostId(JsonNode uri) {
@@ -508,6 +537,7 @@ public final class PublishTrace implements AutoCloseable {
     private boolean containsApprovedText(String body) {
         String escaped = Json.write(approvedText);
         if (body.contains(approvedText) || body.contains(escaped.substring(1, escaped.length() - 1))) return true;
+        if (network.equals("bsky") && bskyCorpoAprovado(body)) return true;
         try {
             String decoded = URLDecoder.decode(body, StandardCharsets.UTF_8);
             return decoded.contains(approvedText) || decoded.contains(escaped.substring(1, escaped.length() - 1));
