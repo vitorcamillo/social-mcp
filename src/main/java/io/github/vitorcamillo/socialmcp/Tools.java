@@ -1413,7 +1413,7 @@ public class Tools {
             case "goto" -> {
                 String url = resolverIdNovo(a.path("url").asText(), idsNovosLote);
                 BatchStore.validarNavegacao(store, network, url);
-                if (navegar(() -> d.get(url), pausa) > 1) out.put("tentativasGoto", 2);
+                if (navegar(d, url, pausa) > 1) out.put("tentativasGoto", 2);
                 d.sleep(1.2);
                 conferirDestino(d, network);
                 return "navegou para " + safe(() -> d.getCurrentUrl());
@@ -2248,6 +2248,12 @@ public class Tools {
             p.dormir(GOTO_RETRY_MS);
             get.run();
             return 2;
+        }
+    }
+
+    static int navegar(JavaDriverless d, String url, TypeText.Pausa p) throws Exception {
+        try (AvisoSair aviso = new AvisoSair(d.getChrome().getCurrentTarget().get(5, TimeUnit.SECONDS))) {
+            return navegar(() -> d.get(url), p);
         }
     }
 
