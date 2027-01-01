@@ -86,7 +86,7 @@ public class BatchStore {
         batch.put("network", net);
         batch.set("actions", actions);
         if (origem != null) batch.set("origem", origem);
-        Files.writeString(store.batchesDir().resolve(id + ".draft.json"), Json.writePretty(batch), StandardCharsets.UTF_8);
+        Store.gravarNoDisco(store.batchesDir().resolve(id + ".draft.json"), Json.writePretty(batch), false);
         store.appendJournal("batch_created", net, Json.obj()
                 .put("batchId", id)
                 .put("label", batch.get("label").asText())
@@ -1684,7 +1684,7 @@ public class BatchStore {
                 rede.put(receita, id);
                 Path tmp = Files.createTempFile(provas.getParent(), "provas-", ".tmp");
                 try {
-                    Files.writeString(tmp, Json.writePretty(raiz), StandardCharsets.UTF_8);
+                    Store.gravarNoDisco(tmp, Json.writePretty(raiz), false);
                     try {
                         Files.move(tmp, provas, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                     } catch (AtomicMoveNotSupportedException e) {
@@ -1703,7 +1703,7 @@ public class BatchStore {
 
     private Path writeTemp(ObjectNode b, String tmpName) throws IOException {
         Path tmp = store.batchesDir().resolve(tmpName);
-        Files.writeString(tmp, Json.writePretty(b), StandardCharsets.UTF_8);
+        Store.gravarNoDisco(tmp, Json.writePretty(b), false);
         return tmp;
     }
 

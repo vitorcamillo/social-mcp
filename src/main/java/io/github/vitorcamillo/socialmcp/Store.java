@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -240,8 +242,8 @@ public class Store {
             try (Trava ignored = lock("journal")) {
                 // trava de arquivo: registros acima de 8192 bytes saem em varios blocos e
                 // processos diferentes nao podem intercalar gravacoes no journal
-                Files.writeString(journalPath(), Json.write(e) + "\n", StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                String inicio = fimSemQuebra(journalPath()) ? "\n" : "";
+                gravarNoDisco(journalPath(), inicio + Json.write(e) + "\n", true);
             } catch (IOException ex) {
                 throw new RuntimeException("Falha ao gravar journal: " + ex.getMessage(), ex);
             }
@@ -678,9 +680,30 @@ public class Store {
 
     // ---------- util ----------
 
+    /** Queda de energia deixa o fim do arquivo cortado ou nulo: colar nele perderia o proximo evento. */
+    private static boolean fimSemQuebra(Path arquivo) throws IOException {
+        if (!Files.exists(arquivo)) return false;
+        try (RandomAccessFile f = new RandomAccessFile(arquivo.toFile(), "r")) {
+            if (f.length() == 0) return false;
+            f.seek(f.length() - 1);
+            return f.read() != '\n';
+        }
+    }
+
+    /**
+     * Grava e so volta com os bytes no disco: sem isso, uma queda apos o move deixa o destino com 0 byte.
+     * Nao usa FileChannel: ele recusa gravar em thread interrompida e o resultado do lote se perderia.
+     */
+    static void gravarNoDisco(Path arquivo, String texto, boolean anexar) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(arquivo.toFile(), anexar)) {
+            out.write(texto.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+    }
+
     private void atomicWrite(Path target, String content) throws IOException {
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        gravarNoDisco(tmp, content, false);
         try {
             Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {

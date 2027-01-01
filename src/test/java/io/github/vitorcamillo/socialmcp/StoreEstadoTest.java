@@ -382,4 +382,54 @@ class StoreEstadoTest {
         }
         assertFalse(s.filaRegistrada("z"), "a fila some quando a ultima trava fecha");
     }
+
+    // ---------- queda de energia ----------
+
+    /** 01/01/2027: a maquina caiu e o journal terminou em bytes nulos, sem quebra de linha. */
+    @Test
+    void journalCortadoPorQuedaNaoEngoleOProximoEvento() throws Exception {
+        Store s = store();
+        s.appendJournal("browse", "x", Json.obj().put("url", "antes"));
+        Files.write(s.journalPath(), new byte[300], StandardOpenOption.APPEND);
+
+        s.appendJournal("browse", "x", Json.obj().put("url", "depois"));
+        s.appendJournal("browse", "x", Json.obj().put("url", "ultimo"));
+
+        List<String> linhas = Files.readAllLines(s.journalPath(), StandardCharsets.UTF_8);
+        assertEquals(4, linhas.size());
+        assertEquals("antes", Json.parse(linhas.get(0)).path("url").asText());
+        assertEquals("depois", Json.parse(linhas.get(2)).path("url").asText());
+        assertEquals("ultimo", Json.parse(linhas.get(3)).path("url").asText());
+    }
+
+    @Test
+    void journalInteiroNaoGanhaLinhaVazia() throws Exception {
+        Store s = store();
+        Files.deleteIfExists(s.journalPath());
+        s.appendJournal("browse", "x", Json.obj().put("url", "a"));
+        s.appendJournal("browse", "x", Json.obj().put("url", "b"));
+        String texto = Files.readString(s.journalPath(), StandardCharsets.UTF_8);
+        assertEquals(2, texto.chars().filter(c -> c == '\n').count());
+        assertFalse(texto.startsWith("\n") || texto.contains("\n\n"));
+    }
+
+    @Test
+    void gravarNoDiscoSubstituiConteudoMaiorPeloNovo() throws Exception {
+        Path f = tmp.resolve("lote.tmp");
+        Files.writeString(f, "conteudo antigo e comprido");
+        Store.gravarNoDisco(f, "ação", false);
+        assertEquals("ação", Files.readString(f, StandardCharsets.UTF_8));
+    }
+
+    /** O resultado de um lote interrompido tambem precisa ficar gravado. */
+    @Test
+    void gravaMesmoComAThreadInterrompida() throws Exception {
+        Thread.currentThread().interrupt();
+        try {
+            Store.gravarNoDisco(tmp.resolve("lote.tmp"), "ok", false);
+        } finally {
+            assertTrue(Thread.interrupted());
+        }
+        assertEquals("ok", Files.readString(tmp.resolve("lote.tmp"), StandardCharsets.UTF_8));
+    }
 }
